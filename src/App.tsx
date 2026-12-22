@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addMonths, endOfMonth, parseISO, startOfMonth, startOfWeek } from 'date-fns';
+import { addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
+import { ko } from 'date-fns/locale';
 import { CalendarDays, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
 import * as L from './lib/ledger';
@@ -179,6 +180,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [range.from, closePast]);
   const goToday = () => {
+    setTab('calendar');
     closePast();
     setSelected(today);
     setTimeout(() => calendar.current?.goToday());
@@ -215,29 +217,34 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
 
   return (
     <div className="relative flex h-dvh flex-col lg:flex-row lg:gap-3 lg:p-3">
-      <nav aria-label="주 메뉴" className="glass isolate absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 z-20 grid w-64 grid-cols-3 rounded-full p-1 lg:relative lg:bottom-auto lg:left-auto lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
+      {/* 폰의 아래쪽 막대. 크기와 배치는 애플 캘린더를 따른다: 오늘 · 메뉴 · 추가 */}
+      <button type="button" aria-label={`오늘로 가기, ${dateLabel(today)}`} onClick={goToday}
+        className="glass press bottom-bar isolate absolute left-6 z-20 flex size-12 flex-col items-center justify-center rounded-full lg:hidden">
+        <Lens />
+        <span className="text-[10px] font-medium leading-3">{format(parseISO(today), 'EEEEE', { locale: ko })}</span>
+        <span className="text-[18px] font-medium leading-5">{Number(today.slice(8))}</span>
+      </button>
+      <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: tab === 'calendar' && selected > today ? selected : today, repeat: tab === 'recurring' })}
+        className="glass press bottom-bar isolate absolute right-6 z-20 grid size-12 place-items-center rounded-full lg:hidden">
+        <Lens />
+        <Plus className="size-6" aria-hidden />
+      </button>
+      <nav aria-label="주 메뉴" className="glass bottom-bar isolate absolute inset-x-0 z-20 mx-auto grid w-42 grid-cols-3 rounded-full lg:p-1 lg:relative lg:inset-auto lg:mx-0 lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
         <Lens />
         <span data-pill aria-hidden style={{ '--i': TABS.findIndex((x) => x.id === tab) } as CSSProperties}
-          className="tab-pill absolute left-1 top-1 -z-10 h-13 w-[calc((100%-0.5rem)/3)] rounded-full lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
+          className="tab-pill absolute left-1 top-1 -z-10 hidden h-18 w-[calc(100%-0.5rem)] rounded-3xl lg:block" />
         {TABS.map(({ id, label, Icon }) => (
-          <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-current={tab === id ? 'page' : undefined}
-            className={`press flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
-            <Icon className="size-6" aria-hidden />{t(label)}
+          <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-label={t(label)} aria-current={tab === id ? 'page' : undefined}
+            className={`press flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
+            <Icon className="size-[22px] lg:size-6" strokeWidth={tab === id ? 2.4 : 2} aria-hidden /><span className="hidden lg:inline">{t(label)}</span>
           </button>
         ))}
       </nav>
 
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden lg:rounded-[28px]">
         {tab === 'calendar' ? (
-          <>
-            <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
+          <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
               showBalance={showBalance} onTitleTap={tapTitle} onToday={goToday} />
-            <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: selected < today ? today : selected })}
-              className="glass press isolate absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-4 z-20 grid size-15 place-items-center rounded-full text-accent lg:hidden">
-              <Lens />
-              <Plus className="size-7" aria-hidden />
-            </button>
-          </>
         ) : (
           <div key={tab} data-glass-source className="min-h-0 flex-1 overflow-y-auto">
             <h1 data-chunk className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
@@ -251,7 +258,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
             )}
           </div>
         )}
-        {!daySheet && toast && <div className="pointer-events-none absolute inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4 lg:bottom-4">{toastView}</div>}
+        {!daySheet && toast && <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4 lg:bottom-4">{toastView}</div>}
       </main>
 
       {wide && tab === 'calendar' && (

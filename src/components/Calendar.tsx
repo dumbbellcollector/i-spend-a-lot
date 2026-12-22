@@ -80,7 +80,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
               {comrade ? monthTitle(monthDate) : <><span className="font-semibold text-faint opacity-60">{monthDate.getFullYear()}년</span> {monthDate.getMonth() + 1}월</>}
             </h1>
             <MonthTotal ledger={ledger} month={month} today={today} />
-            <button type="button" onClick={onToday} className="glass press relative isolate order-3 min-h-11 justify-self-end rounded-full px-4 text-[15px] font-bold"><Lens />{t('오늘')}</button>
+            <button type="button" onClick={onToday} className="glass press relative isolate order-3 hidden min-h-11 justify-self-end lg:block rounded-full px-4 text-[15px] font-bold"><Lens />{t('오늘')}</button>
           </div>
           <div className="grid grid-cols-7 border-b border-line pb-1 pt-2 text-center text-xs font-medium" aria-hidden>
             {WEEK.map((w, i) => <span key={w} className={i % 6 ? 'text-ink' : 'text-faint'}>{w}</span>)}
