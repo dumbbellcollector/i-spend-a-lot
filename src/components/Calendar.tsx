@@ -1,141 +1,187 @@
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { addMonths, differenceInCalendarMonths, eachDayOfInterval, endOfMonth, parseISO, startOfMonth } from 'date-fns';
-import type { Day } from '../types';
-import { dayKey } from '../lib/ledger';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { addWeeks, differenceInCalendarWeeks, endOfMonth, parseISO, startOfWeek } from 'date-fns';
+import type { Day, Ledger } from '../types';
+import { computeDays, dayKey, shift } from '../lib/ledger';
 import { compact, dateLabel, useText } from '../lib/text';
 
 export interface CalendarHandle {
   goTo(day: string): void;
 }
+/** 오늘이 있는 주를 0으로 본 표시 범위 */
+export interface WeekRange {
+  from: number;
+  to: number;
+}
 
 interface Props {
+  ledger: Ledger;
   days: Map<string, Day>;
   today: string;
   selected: string;
   onSelect: (day: string) => void;
-  /** 오늘이 있는 달을 0으로 본 표시 범위 */
-  range: { from: number; to: number };
-  onExtend: (r: { from: number; to: number }) => void;
+  range: WeekRange;
+  onExtend: (r: WeekRange) => void;
+  showBalance: boolean;
+  onTitleTap: () => void;
+  onToday: () => void;
   ref?: Ref<CalendarHandle>;
 }
 
-export const MAX_MONTHS_AHEAD = 36;
+const MAX_WEEKS_AHEAD = 156;
+const WEEK = [...'일월화수목금토'];
 
-export function Calendar({ days, today, selected, onSelect, range, onExtend, ref }: Props) {
-  const { t } = useText();
+/** 달 사이 여백 없이 주가 계속 이어지는 달력. 내역이 없는 주는 낮아져서 더 많은 날짜가 보인다. */
+export function Calendar({ ledger, days, today, selected, onSelect, range, onExtend, showBalance, onTitleTap, onToday, ref }: Props) {
+  const { t, monthTitle } = useText();
   const scroller = useRef<HTMLDivElement>(null);
+  const weeksEl = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const oldHeight = useRef<number | null>(null);
   const [target, setTarget] = useState<{ day: string } | null>(null);
-  const current = startOfMonth(parseISO(today));
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const thisWeek = startOfWeek(parseISO(today));
+  const weeks = Array.from({ length: range.to - range.from + 1 }, (_, i) => dayKey(addWeeks(thisWeek, range.from + i)));
 
-  // 끝에 가까워지면 다음 달들을 이어 붙인다
+  // 맨 위에 보이는 주가 속한 달을 제목에 표시한다
+  const updateMonth = () => {
+    const top = scroller.current!.scrollTop;
+    const first = [...weeksEl.current!.children].find((el) => (el as HTMLElement).offsetTop + el.clientHeight / 2 > top) as HTMLElement | undefined;
+    if (first?.dataset.month) setMonth(first.dataset.month);
+  };
+  useEffect(updateMonth, [today, range]);
+
   useEffect(() => {
     const io = new IntersectionObserver(
-      ([e]) => e.isIntersecting && range.to < MAX_MONTHS_AHEAD && onExtend({ ...range, to: Math.min(MAX_MONTHS_AHEAD, range.to + 3) }),
+      ([e]) => e.isIntersecting && range.to < MAX_WEEKS_AHEAD && onExtend({ ...range, to: Math.min(MAX_WEEKS_AHEAD, range.to + 13) }),
       { root: scroller.current, rootMargin: '800px' },
     );
     io.observe(sentinel.current!);
     return () => io.disconnect();
   }, [range, onExtend]);
 
-  // 위에 지난달을 붙여도 보고 있던 자리가 밀리지 않게 한다
+  // 위에 지난 주들을 붙여도 보고 있던 자리가 밀리지 않게 한다
   useLayoutEffect(() => {
     const el = scroller.current!;
     if (oldHeight.current !== null) el.scrollTop += el.scrollHeight - oldHeight.current;
     oldHeight.current = null;
   }, [range.from]);
 
+  // 다른 탭에 다녀와도 이번 주부터 보인다
+  useLayoutEffect(() => {
+    if (range.from < 0) scroller.current!.scrollTop = (weeksEl.current!.children[-range.from] as HTMLElement).offsetTop;
+  }, []);
+
   useEffect(() => {
-    if (!target) return;
-    document.getElementById(`day-${target.day}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (target) document.getElementById(`day-${target.day}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [target]);
 
   useImperativeHandle(ref, () => ({
     goTo(day) {
-      const m = differenceInCalendarMonths(parseISO(day), current);
-      if (m < range.from || m > range.to) onExtend({ from: Math.min(m, range.from), to: Math.max(m, range.to) });
+      const w = differenceInCalendarWeeks(parseISO(day), thisWeek);
+      if (w < range.from || w > range.to) onExtend({ from: Math.min(w, range.from), to: Math.max(w, range.to) });
       setTarget({ day });
     },
   }));
 
-  const months = Array.from({ length: range.to - range.from + 1 }, (_, i) => addMonths(current, range.from + i));
-  return (
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-28 sm:px-4 lg:pb-8" style={{ overflowAnchor: 'none' }}>
-      <button
-        type="button"
-        onClick={() => { oldHeight.current = scroller.current!.scrollHeight; onExtend({ ...range, from: range.from - 1 }); }}
-        className="min-h-11 w-full text-sm font-medium text-accent"
-      >
-        {t('지난달 보기')}
-      </button>
-      {months.map((m) => <Month key={dayKey(m)} month={dayKey(m)} days={days} today={today} selected={selected} onSelect={onSelect} />)}
-      <div ref={sentinel} className="h-px" />
-    </div>
-  );
-}
+  // 이번 달은 앞으로 남은 금액만, 다른 달은 한 달 전체
+  const isThisMonth = month === today.slice(0, 7);
+  const total = useMemo(() => {
+    const first = `${month}-01`;
+    let [income, expense] = [0, 0];
+    for (const d of computeDays(ledger, isThisMonth ? today : first, dayKey(endOfMonth(parseISO(first)))).values()) {
+      income += d.income;
+      expense += d.expense;
+    }
+    return { income, expense };
+  }, [ledger, month, isThisMonth, today]);
 
-const WEEK = [...'일월화수목금토'];
-
-const Month = memo(function Month({ month, days, today, selected, onSelect }: {
-  month: string; days: Map<string, Day>; today: string; selected: string; onSelect: (day: string) => void;
-}) {
-  const { monthTitle, won } = useText();
-  const first = parseISO(month);
-  const dates = eachDayOfInterval({ start: first, end: endOfMonth(first) });
   return (
-    <section className="mb-6" aria-label={monthTitle(first)}>
-      <div className="sticky top-0 z-10 bg-bg px-2 pb-1 pt-2">
-        <h2 className="text-xl font-bold">{monthTitle(first)}</h2>
-        <div className="mt-1 grid grid-cols-7 text-center text-xs text-sub" aria-hidden>
+    <>
+      <div className="border-b border-line bg-card px-3 pt-2 lg:px-4">
+        <div className="flex min-h-11 items-center gap-2">
+          <h1 onClick={onTitleTap} className="select-none whitespace-nowrap text-xl font-bold">{monthTitle(parseISO(`${month}-01`))}</h1>
+          <p className="min-w-0 flex-1 truncate text-right text-[13px] text-sub">
+            {isThisMonth && '남은 '}<span className="font-semibold text-accent">+{compact(total.income)}</span> <span className="font-semibold text-ink">−{compact(total.expense)}</span>
+          </p>
+          <button type="button" onClick={onToday} className="min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">{t('오늘')}</button>
+        </div>
+        <div className="grid grid-cols-7 pb-1 text-center text-xs text-sub" aria-hidden>
           {WEEK.map((w) => <span key={w}>{w}</span>)}
         </div>
       </div>
-      <div className="grid grid-cols-7 overflow-hidden rounded-2xl bg-card">
-        {dates.map((d, i) => {
-          const day = dayKey(d);
-          const info = days.get(day);
-          if (!info) return null;
-          const past = day < today;
-          const changed = info.income > 0 || info.expense > 0;
-          const showBalance = info.balance !== null && (changed || day === today || d.getDate() === 1);
-          const negative = info.balance !== null && info.balance < 0 && !past;
-          const label = [
-            dateLabel(day), info.income ? `수입 ${won(info.income)}` : '', info.expense ? `지출 ${won(info.expense)}` : '',
-            info.balance !== null ? `잔고 ${won(info.balance)}` : '',
-          ].filter(Boolean).join(', ');
-          return (
-            <button
-              key={day} id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
-              style={i === 0 ? { gridColumnStart: d.getDay() + 1 } : undefined}
-              className={`flex min-h-[74px] min-w-0 flex-col items-center border-t border-line pt-1.5 pb-1 text-center lg:min-h-28 lg:items-stretch lg:px-2 lg:text-left
-                ${negative ? 'bg-neg-soft' : ''} ${day === selected ? 'ring-2 ring-inset ring-accent' : ''} ${past ? 'text-faint' : 'hover:bg-fill'}`}
-            >
-              <span className={`grid h-6 min-w-6 place-items-center self-center text-sm lg:self-start ${day === today ? 'rounded-full bg-ink font-bold text-card' : ''}`}>
-                {d.getDate()}
-              </span>
-              <span className="w-full lg:hidden">
-                {info.income > 0 && <span className={`block text-[11px] leading-[15px] tracking-tight ${past ? '' : 'text-accent'}`}>+{compact(info.income)}</span>}
-                {info.expense > 0 && <span className={`block text-[11px] leading-[15px] tracking-tight ${past ? '' : 'text-sub'}`}>−{compact(info.expense)}</span>}
-              </span>
-              <span className="hidden w-full lg:block">
-                {info.entries.slice(0, 3).map((e) => (
-                  <span key={e.id} className={`flex justify-between gap-1 text-xs leading-[18px] ${e.isActive ? '' : 'line-through opacity-50'}`}>
-                    <span className="truncate">{e.memo || (e.type === 'income' ? '수입' : '지출')}</span>
-                    <span className={`shrink-0 ${e.type === 'income' && !past ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{compact(e.amount)}</span>
-                  </span>
-                ))}
-                {info.entries.length > 3 && <span className="text-xs text-sub">외 {info.entries.length - 3}건</span>}
-              </span>
-              {showBalance && (
-                <span className={`mt-auto w-full whitespace-nowrap text-xs font-bold tracking-tight lg:text-right lg:text-[13px] ${negative ? 'text-neg' : ''}`}>
-                  {compact(info.balance!)}
+      <div ref={scroller} onScroll={updateMonth} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ overflowAnchor: 'none' }}>
+        {range.from > -104 && (
+          <button
+            type="button"
+            onClick={() => { oldHeight.current = scroller.current!.scrollHeight; onExtend({ ...range, from: range.from - 5 }); }}
+            className="min-h-9 w-full text-[13px] text-accent"
+          >
+            {t('지난 날짜 보기')}
+          </button>
+        )}
+        <div ref={weeksEl}>
+          {weeks.map((w) => (
+            <Week key={w} start={w} days={days} today={today} onSelect={onSelect} showBalance={showBalance}
+              selected={selected >= w && selected <= shift(w, 6) ? selected : null} />
+          ))}
+        </div>
+        <div ref={sentinel} className="h-20 lg:h-4" />
+      </div>
+    </>
+  );
+}
+
+const Week = memo(function Week({ start, days, today, selected, onSelect, showBalance }: {
+  start: string; days: Map<string, Day>; today: string; selected: string | null; onSelect: (day: string) => void; showBalance: boolean;
+}) {
+  const { t, won } = useText();
+  return (
+    <div className="grid grid-cols-7" data-month={shift(start, 3).slice(0, 7)}>
+      {Array.from({ length: 7 }, (_, i) => shift(start, i)).map((day) => {
+        const info = days.get(day);
+        if (!info) return <span key={day} />;
+        const date = parseISO(day);
+        const past = day < today;
+        const active = info.entries.filter((e) => e.isActive).sort((a, b) => b.amount - a.amount);
+        const names = active.map((e) => e.memo || t(e.type === 'income' ? '수입' : '지출'));
+        const negative = showBalance && !past && info.balance !== null && info.balance < 0;
+        const label = [
+          dateLabel(day), info.income ? `수입 ${won(info.income)}` : '', info.expense ? `지출 ${won(info.expense)}` : '', names.join(' '),
+          showBalance && info.balance !== null ? `잔고 ${won(info.balance)}` : '',
+        ].filter(Boolean).join(', ');
+        return (
+          <button
+            key={day} id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
+            className={`flex min-h-11 min-w-0 flex-col items-center border-b border-line px-px pb-1 pt-0.5 text-center lg:min-h-16 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
+              ${negative ? 'bg-neg-soft' : date.getMonth() % 2 ? 'bg-card' : 'bg-bg'} ${day === selected ? 'ring-2 ring-inset ring-accent' : ''} ${past ? 'text-faint' : 'hover:bg-fill'}`}
+          >
+            <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-ink font-bold text-card' : date.getDate() === 1 ? 'font-bold' : ''}`}>
+              {date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : date.getDate()}
+            </span>
+            <span className="w-full lg:hidden">
+              {info.income > 0 && <span className={`block text-xs font-semibold leading-[15px] tracking-tight ${past ? '' : 'text-accent'}`}>+{compact(info.income)}</span>}
+              {info.expense > 0 && <span className="block text-xs font-semibold leading-[15px] tracking-tight">−{compact(info.expense)}</span>}
+              {names.length > 0 && (
+                <span className={`flex justify-center text-[11px] leading-[14px] tracking-tight ${past ? '' : 'text-sub'}`}>
+                  <span className="overflow-hidden whitespace-nowrap">{names[0]}</span>
+                  {names.length > 1 && <span className="shrink-0">+{names.length - 1}</span>}
                 </span>
               )}
-            </button>
-          );
-        })}
-      </div>
-    </section>
+            </span>
+            <span className="hidden w-full lg:block">
+              {info.entries.map((e) => (
+                <span key={e.id} className={`flex justify-between gap-1 text-[13px] leading-5 ${e.isActive ? '' : 'line-through opacity-50'}`}>
+                  <span className="truncate">{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
+                  <span className={`shrink-0 font-semibold ${e.type === 'income' && !past ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{compact(e.amount)}</span>
+                </span>
+              ))}
+            </span>
+            {showBalance && info.balance !== null && (active.length > 0 || day === today) && (
+              <span className={`mt-auto w-full whitespace-nowrap text-[11px] tracking-tight lg:text-right ${negative ? 'text-neg' : 'text-sub'}`}>={compact(info.balance)}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 });

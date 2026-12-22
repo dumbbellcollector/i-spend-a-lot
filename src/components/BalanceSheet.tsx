@@ -4,8 +4,8 @@ import { setBalance } from '../lib/ledger';
 import { useText } from '../lib/text';
 import { AmountInput, Button, Sheet } from './ui';
 
-export function BalanceSheet({ ledger, today, entries, current, clear, onClose, onSave }: {
-  ledger: Ledger; today: string; entries: Entry[]; current: number; clear: boolean; onClose: () => void; onSave: (next: Ledger) => void;
+export function BalanceSheet({ ledger, today, entries, current, clear, showBalance, onClose, onSave }: {
+  ledger: Ledger; today: string; entries: Entry[]; current: number; clear: boolean; showBalance: boolean; onClose: () => void; onSave: (next: Ledger) => void;
 }) {
   const { t, won } = useText();
   const [balance, setAmount] = useState<number | null>(current);
@@ -26,7 +26,7 @@ export function BalanceSheet({ ledger, today, entries, current, clear, onClose, 
       }
     >
       <div className="space-y-4">
-        <AmountInput label="지금 통장에 있는 돈" value={balance} onChange={setAmount} autoFocus allowNegative />
+        {(showBalance || !clear) && <AmountInput label="지금 통장에 있는 돈" value={balance} onChange={setAmount} autoFocus allowNegative />}
         {clear ? (
           <dl className="divide-y divide-line rounded-xl bg-fill px-4 text-[15px]">
             <div className="py-3"><dt className="font-semibold">지워지는 것</dt><dd className="text-sub">오늘까지의 내역{removed > 0 && ` (직접 넣거나 고친 ${removed}건 포함)`}</dd></div>

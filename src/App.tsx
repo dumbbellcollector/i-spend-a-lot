@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addMonths, endOfMonth, parseISO, startOfMonth } from 'date-fns';
+import { addMonths, addWeeks, endOfWeek, parseISO, startOfWeek } from 'date-fns';
 import { CalendarDays, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
 import * as L from './lib/ledger';
@@ -106,18 +106,24 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const { ledger } = store;
   const cloud = useCloud(store);
 
+  const [showBalance, setShowBalance] = useState(() => localStorage.getItem('bc_show_balance') === '1');
+  const toggleBalance = () => {
+    localStorage.setItem('bc_show_balance', showBalance ? '0' : '1');
+    setShowBalance(!showBalance);
+  };
+
   const [tab, setTab] = useState<Tab>('calendar');
   const [selected, setSelected] = useState(today);
   const [dayOpen, setDayOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [balanceOpen, setBalanceOpen] = useState<null | 'set' | 'tidy'>(null);
   const [toast, setToast] = useState<{ message: string; before: Ledger; after: Ledger } | null>(null);
-  const [range, setRange] = useState({ from: 0, to: 5 });
+  const [range, setRange] = useState({ from: 0, to: 26 });
   const calendar = useRef<CalendarHandle>(null);
 
   const days = useMemo(() => {
-    const month = startOfMonth(parseISO(today));
-    return L.computeDays(ledger, L.dayKey(addMonths(month, range.from)), L.dayKey(endOfMonth(addMonths(month, Math.max(range.to, 3)))));
+    const week = startOfWeek(parseISO(today));
+    return L.computeDays(ledger, L.dayKey(addWeeks(week, range.from)), L.dayKey(endOfWeek(addWeeks(week, range.to))));
   }, [ledger, range, today]);
   const selectedDay = useMemo(() => days.get(selected) ?? L.computeDays(ledger, selected, selected).get(selected)!, [days, ledger, selected]);
   const todayInfo = days.get(today)!;
@@ -181,6 +187,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const dayView = (
     <DayView
       day={selectedDay}
+      showBalance={showBalance}
       onEdit={(entry: Entry) => setEditing({ mode: 'entry', entry })}
       onToggle={(entry) => store.set(L.toggleEntry(store.get(), entry))}
       onAdd={() => setEditing({ mode: 'new', date: selected })}
@@ -208,22 +215,21 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {tab === 'calendar' ? (
           <>
-            <header className="px-4 pt-3 pb-1 lg:px-6">
-              <h1 onClick={tapTitle} className="select-none text-[13px] text-sub">{t('Balance Calendar')}</h1>
-              <div className="flex items-end justify-between gap-3">
-                <button type="button" onClick={() => goTo(today)} className="min-w-0 text-left">
-                  <span className="block text-sm text-sub">{t('오늘 잔고')}</span>
-                  <span className={`block text-[28px] font-bold leading-tight ${todayBalance < 0 ? 'text-neg' : ''}`}>{won(todayBalance)}</span>
-                </button>
-                <Button className="min-h-11 shrink-0 bg-card text-[15px]" onClick={() => setBalanceOpen('set')}>{t('잔고 맞추기')}</Button>
+            {showBalance && (
+              <div className="flex items-center gap-2 bg-card px-3 pt-2 text-[15px] lg:px-4">
+                <p className="min-w-0 flex-1">
+                  {t('오늘 잔고')} <b className={todayBalance < 0 ? 'text-neg' : ''}>{won(todayBalance)}</b>
+                  {low && low.date !== today && (
+                    <button type="button" onClick={() => goTo(low.date)} className={`block min-h-8 text-[13px] ${low.balance < 0 ? 'font-semibold text-neg' : 'text-sub'}`}>
+                      {t('석 달 안 최저')} {won(low.balance)} · {shortDate(low.date)}
+                    </button>
+                  )}
+                </p>
+                <Button className="min-h-11 shrink-0 text-[15px]" onClick={() => setBalanceOpen('set')}>{t('잔고 맞추기')}</Button>
               </div>
-              {low && low.date !== today && (
-                <button type="button" onClick={() => goTo(low.date)} className={`min-h-11 text-left text-[15px] ${low.balance < 0 ? 'font-semibold text-neg' : 'text-sub'}`}>
-                  {t('석 달 안 최저')} {won(low.balance)} · {shortDate(low.date)}
-                </button>
-              )}
-            </header>
-            <Calendar ref={calendar} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange} />
+            )}
+            <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
+              showBalance={showBalance} onTitleTap={tapTitle} onToday={() => goTo(today)} />
             <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: selected < today ? today : selected })}
               className="absolute bottom-4 right-4 grid size-14 place-items-center rounded-2xl bg-accent text-on-accent shadow-lg lg:hidden">
               <Plus className="size-7" aria-hidden />
@@ -237,7 +243,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
                 onAdd={() => setEditing({ mode: 'new', date: today, repeat: true })}
                 onEdit={(rule, from) => setEditing({ mode: 'rule', rule, from })} />
             ) : (
-              <SettingsPage ledger={ledger} today={today} cloud={cloud} theme={theme} onTheme={setTheme}
+              <SettingsPage ledger={ledger} today={today} cloud={cloud} theme={theme} onTheme={setTheme} showBalance={showBalance} onToggleBalance={toggleBalance}
                 onTidy={() => setBalanceOpen('tidy')} onSignOut={signOut} onReplace={replace} />
             )}
           </div>
@@ -257,7 +263,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
 
       {balanceOpen && (
         <BalanceSheet
-          ledger={ledger} today={today} entries={todayInfo.entries} current={todayBalance} clear={balanceOpen === 'tidy'}
+          ledger={ledger} today={today} entries={todayInfo.entries} current={todayBalance} clear={balanceOpen === 'tidy'} showBalance={showBalance}
           onClose={() => setBalanceOpen(null)}
           onSave={(next) => {
             if (balanceOpen === 'tidy') replace(next, '지난 내역 정리 전', '지난 내역을 정리했어요');
@@ -267,7 +273,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
         />
       )}
       {editing && (
-        <EntrySheet editing={editing} ledger={ledger} onClose={() => setEditing(null)}
+        <EntrySheet editing={editing} ledger={ledger} showBalance={showBalance} onClose={() => setEditing(null)}
           onSave={(next, message) => { commit(next, message); setEditing(null); }} />
       )}
       {cloud.conflict && (

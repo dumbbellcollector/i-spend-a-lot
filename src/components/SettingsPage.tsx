@@ -5,7 +5,7 @@ import { emptyLedger } from '../lib/ledger';
 import { exportText, importText, loadBackups, type Backup } from '../lib/storage';
 import { useText } from '../lib/text';
 import type { Cloud } from '../lib/useCloud';
-import { Button, inputClass, Segmented, Sheet } from './ui';
+import { Button, inputClass, Segmented, Sheet, Switch } from './ui';
 
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -15,6 +15,8 @@ interface Props {
   cloud: Cloud;
   theme: Theme;
   onTheme: (t: Theme) => void;
+  showBalance: boolean;
+  onToggleBalance: () => void;
   onTidy: () => void;
   onSignOut: () => void;
   /** 전체를 바꾸는 작업. 직전 상태는 자동 백업된다. */
@@ -30,7 +32,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SettingsPage({ ledger, today, cloud, theme, onTheme, onTidy, onSignOut, onReplace }: Props) {
+export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance, onToggleBalance, onTidy, onSignOut, onReplace }: Props) {
   const { t } = useText();
   const [open, setOpen] = useState<'export' | 'import' | 'backups' | 'wipe' | null>(null);
   const close = () => setOpen(null);
@@ -39,7 +41,7 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, onTidy, onS
   return (
     <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-32 pt-4">
       <Group title={t('지난 내역 정리')}>
-        <p className="text-[15px] text-sub">오늘까지의 내역을 지우고 지금 잔고에서 새로 시작해요. 반복 내역과 내일부터의 내역은 그대로 남아요.</p>
+        <p className="text-[15px] text-sub">오늘까지의 내역을 지워요. 반복 내역과 내일부터의 내역은 그대로 남아요.</p>
         <Button tone="primary" className="w-full" onClick={onTidy}>정리하기</Button>
         <Button className="w-full" onClick={() => setOpen('backups')}>이전 상태로 되돌리기</Button>
       </Group>
@@ -65,7 +67,11 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, onTidy, onS
         )}
       </Group>
 
-      <Group title="화면 테마">
+      <Group title="화면">
+        <div className="flex items-center gap-3">
+          <div className="flex-1"><p>예상 잔고 표시</p><p className="text-sm text-sub">달력에 그날 남을 돈도 함께 보여줘요</p></div>
+          <Switch checked={showBalance} onChange={onToggleBalance} label="예상 잔고 표시" />
+        </div>
         <Segmented label="화면 테마" value={theme} onChange={onTheme} options={[{ value: 'system', label: '기기 설정' }, { value: 'light', label: '밝게' }, { value: 'dark', label: '어둡게' }]} />
       </Group>
 

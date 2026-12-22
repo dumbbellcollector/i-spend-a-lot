@@ -17,8 +17,8 @@ const REPEATS: { value: Repeat; label: string }[] = [
 ];
 const STEPS = [-100000, -10000, 10000, 100000];
 
-export function EntrySheet({ editing, ledger, onClose, onSave }: {
-  editing: Editing; ledger: Ledger; onClose: () => void; onSave: (next: Ledger, message: string) => void;
+export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
+  editing: Editing; ledger: Ledger; showBalance: boolean; onClose: () => void; onSave: (next: Ledger, message: string) => void;
 }) {
   const { t, won } = useText();
   const entry = editing.mode === 'entry' ? editing.entry : null;
@@ -59,12 +59,12 @@ export function EntrySheet({ editing, ledger, onClose, onSave }: {
   }, [valid, type, amount, memo, date, endDate, interval, repeat, series, ledger, rule, entry, from]);
 
   const effect = useMemo(() => {
-    if (!next) return null;
+    if (!next || !showBalance) return null;
     const until = L.dayKey(addDays(parseISO(date), 92));
     const after = L.computeDays(next, date, until);
     const dip = [...after].find(([, d]) => d.balance !== null && d.balance < 0);
     return { before: L.balanceOn(ledger, date), after: after.get(date)!.balance, dip: dip?.[0] };
-  }, [next, ledger, date]);
+  }, [next, ledger, date, showBalance]);
 
   const name = memo.trim() || source?.memo || t(type === 'income' ? '수입' : '지출');
   const save = () => next && onSave(next, source ? `${name} 수정함` : `${name} 추가함`);
