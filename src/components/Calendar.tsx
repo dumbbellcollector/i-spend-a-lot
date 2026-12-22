@@ -1,6 +1,6 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { addWeeks, differenceInCalendarWeeks, endOfMonth, parseISO, startOfWeek } from 'date-fns';
-import type { Day, Ledger } from '../types';
+import type { Day, Entry, Ledger, TransactionType } from '../types';
 import { computeDays, dayKey, shift } from '../lib/ledger';
 import { compact, dateLabel, useText } from '../lib/text';
 
@@ -62,7 +62,8 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
   // 위에 지난 주들을 붙여도 보고 있던 자리가 밀리지 않게 한다
   useLayoutEffect(() => {
     const el = scroller.current!;
-    if (oldHeight.current !== null) el.scrollTop += el.scrollHeight - oldHeight.current;
+    // 바로 위의 지난 주들이 조금 보이게 해서 열렸다는 것을 알 수 있게 한다
+    if (oldHeight.current !== null) el.scrollTop += el.scrollHeight - oldHeight.current - 200;
     oldHeight.current = null;
   }, [range.from]);
 
@@ -77,6 +78,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
 
   useImperativeHandle(ref, () => ({
     goTo(day) {
+      if (day === today && range.from === 0) return scroller.current!.scrollTo({ top: 0, behavior: 'smooth' });
       const w = differenceInCalendarWeeks(parseISO(day), thisWeek);
       if (w < range.from || w > range.to) onExtend({ from: Math.min(w, range.from), to: Math.max(w, range.to) });
       setTarget({ day });
@@ -104,7 +106,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
         <div className="flex min-h-11 items-center gap-2">
           <h1 onClick={onTitleTap} className="select-none whitespace-nowrap text-xl font-bold">{monthTitle(parseISO(`${month}-01`))}</h1>
           <p className="min-w-0 flex-1 truncate text-right text-[13px] text-sub">
-            {isThisMonth && '남은 '}<span className="font-semibold text-accent">+{compact(total.income)}</span> <span className="font-semibold text-ink">−{compact(total.expense)}</span>
+            {isThisMonth && '남은 '}<span className="font-semibold text-accent">+{compact(total.income)}</span> <span className="font-semibold text-neg">−{compact(total.expense)}</span>
           </p>
           <button type="button" onClick={onToday} className="min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">{t('오늘')}</button>
         </div>
@@ -124,7 +126,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
         )}
         <div ref={weeksEl}>
           {weeks.map((w) => (
-            <Week key={w} start={w} days={days} today={today} onSelect={onSelect} showBalance={showBalance}
+            <Week key={w} start={w} days={days} today={today} onSelect={onSelect} showBalance={showBalance} showPast={range.from < 0}
               selected={selected >= w && selected <= shift(w, 6) ? selected : null} />
           ))}
         </div>
@@ -134,8 +136,17 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
   );
 }
 
-const Week = memo(function Week({ start, days, today, selected, onSelect, showBalance }: {
-  start: string; days: Map<string, Day>; today: string; selected: string | null; onSelect: (day: string) => void; showBalance: boolean;
+/** 정리했거나 꺼 둔 내역. 흐린 기울임꼴에 괄호를 쳐서 보여준다. */
+const isGhost = (e: Entry) => e.tidied || !e.isActive;
+const amountStyle = (type: TransactionType, ghost: boolean) =>
+  ghost ? 'italic text-faint opacity-70' : `font-semibold ${type === 'income' ? 'text-accent' : 'text-neg'}`;
+const amountText = (type: TransactionType, amount: number, ghost: boolean) => {
+  const text = `${type === 'income' ? '+' : '−'}${compact(amount)}`;
+  return ghost ? `(${text})` : text;
+};
+
+const Week = memo(function Week({ start, days, today, selected, onSelect, showBalance, showPast }: {
+  start: string; days: Map<string, Day>; today: string; selected: string | null; onSelect: (day: string) => void; showBalance: boolean; showPast: boolean;
 }) {
   const { t, won } = useText();
   return (
@@ -145,12 +156,17 @@ const Week = memo(function Week({ start, days, today, selected, onSelect, showBa
         if (!info) return <span key={day} />;
         const date = parseISO(day);
         const past = day < today;
-        const done = past || (info.entries.length > 0 && info.entries.every((e) => e.settled)); // 정리된 기록은 회색
-        const active = info.entries.filter((e) => e.isActive).sort((a, b) => b.amount - a.amount);
-        const names = active.map((e) => e.memo || t(e.type === 'income' ? '수입' : '지출'));
+        // 지난 날짜를 열지 않았으면 이번 주의 지난 날도 비워 둔다
+        const entries = past && !showPast ? [] : [...info.entries].sort((a, b) => Number(isGhost(a)) - Number(isGhost(b)) || b.amount - a.amount);
+        const lines = [false, true].flatMap((ghost) =>
+          (['income', 'expense'] as const).map((type) => ({
+            ghost, type, sum: entries.reduce((s, e) => (e.type === type && isGhost(e) === ghost ? s + e.amount : s), 0),
+          })),
+        ).filter((l) => l.sum > 0);
+        const names = entries.map((e) => e.memo || t(e.type === 'income' ? '수입' : '지출'));
         const negative = showBalance && !past && info.balance !== null && info.balance < 0;
         const label = [
-          dateLabel(day), info.income ? `수입 ${won(info.income)}` : '', info.expense ? `지출 ${won(info.expense)}` : '', names.join(' '),
+          dateLabel(day), ...lines.map((l) => `${l.ghost ? '계산에서 뺀 ' : ''}${l.type === 'income' ? '수입' : '지출'} ${won(l.sum)}`), names.join(' '),
           showBalance && info.balance !== null ? `잔고 ${won(info.balance)}` : '',
         ].filter(Boolean).join(', ');
         return (
@@ -163,20 +179,21 @@ const Week = memo(function Week({ start, days, today, selected, onSelect, showBa
               {date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : date.getDate()}
             </span>
             <span className="w-full lg:hidden">
-              {info.income > 0 && <span className={`block text-xs font-semibold leading-[15px] tracking-tight ${done ? 'text-faint' : 'text-accent'}`}>+{compact(info.income)}</span>}
-              {info.expense > 0 && <span className={`block text-xs font-semibold leading-[15px] tracking-tight ${done ? 'text-faint' : ''}`}>−{compact(info.expense)}</span>}
+              {lines.map((l) => (
+                <span key={`${l.type}${l.ghost}`} className={`block text-xs leading-[15px] tracking-tight ${amountStyle(l.type, l.ghost)}`}>{amountText(l.type, l.sum, l.ghost)}</span>
+              ))}
               {names.length > 0 && (
-                <span className={`flex justify-center text-[11px] leading-[14px] tracking-tight ${done ? 'text-faint' : 'text-sub'}`}>
+                <span className={`flex justify-center text-[11px] leading-[14px] tracking-tight ${isGhost(entries[0]) ? 'italic text-faint opacity-70' : 'text-sub'}`}>
                   <span className="overflow-hidden whitespace-nowrap">{names[0]}</span>
                   {names.length > 1 && <span className="shrink-0">+{names.length - 1}</span>}
                 </span>
               )}
             </span>
             <span className="hidden w-full lg:block">
-              {info.entries.map((e) => (
-                <span key={e.id} className={`flex justify-between gap-1 text-[13px] leading-5 ${e.isActive ? '' : 'line-through opacity-50'} ${e.settled ? 'text-faint' : ''}`}>
-                  <span className="truncate">{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
-                  <span className={`shrink-0 font-semibold ${e.type === 'income' && !past && !e.settled ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{compact(e.amount)}</span>
+              {entries.map((e) => (
+                <span key={e.id} className="flex justify-between gap-1 text-[13px] leading-5">
+                  <span className={`truncate ${isGhost(e) ? 'italic text-faint opacity-70' : ''}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
+                  <span className={`shrink-0 ${amountStyle(e.type, isGhost(e))}`}>{amountText(e.type, e.amount, isGhost(e))}</span>
                 </span>
               ))}
             </span>

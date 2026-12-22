@@ -165,10 +165,21 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     setSelected(day);
     setDayOpen(true);
   }, []);
-  const goTo = (day: string) => {
-    setTab('calendar');
-    setSelected(day);
-    setTimeout(() => calendar.current?.goTo(day));
+  // 지난 날짜는 열어 본 동안에만 보인다. 오늘을 누르거나, 다른 탭이나 앱으로 나가면 다시 닫힌다.
+  const closePast = useCallback(() => {
+    setRange((r) => (r.from < 0 ? { ...r, from: 0 } : r));
+    setSelected((s) => (s < today ? today : s));
+    setDayOpen(false);
+  }, [today]);
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && range.from < 0 && closePast();
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [range.from, closePast]);
+  const goToday = () => {
+    closePast();
+    setSelected(today);
+    setTimeout(() => calendar.current?.goTo(today));
   };
 
   const taps = useRef<number[]>([]);
@@ -203,7 +214,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] lg:flex-row">
       <nav aria-label="주 메뉴" className="order-last grid grid-cols-3 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:order-first lg:flex lg:w-24 lg:flex-col lg:gap-2 lg:border-r lg:border-t-0 lg:pt-4">
         {TABS.map(({ id, label, Icon }) => (
-          <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
+          <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-current={tab === id ? 'page' : undefined}
             className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs lg:min-h-16 ${tab === id ? 'font-semibold text-accent' : 'text-sub'}`}>
             <Icon className="size-6" aria-hidden />{t(label)}
           </button>
@@ -214,7 +225,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
         {tab === 'calendar' ? (
           <>
             <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
-              showBalance={showBalance} onTitleTap={tapTitle} onToday={() => goTo(today)} />
+              showBalance={showBalance} onTitleTap={tapTitle} onToday={goToday} />
             <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: selected < today ? today : selected })}
               className="absolute bottom-4 right-4 grid size-14 place-items-center rounded-2xl bg-accent text-on-accent shadow-lg lg:hidden">
               <Plus className="size-7" aria-hidden />

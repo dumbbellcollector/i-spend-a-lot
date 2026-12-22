@@ -64,7 +64,9 @@ export function computeDays(l: Ledger, from: string, to: string): Map<string, Da
   for (let day = from < anchor.date ? from : anchor.date; day <= to; day = shift(day, 1)) {
     const manual = byDay.get(day) ?? [];
     const isSettled = (id: string) => day === anchor.date && settled.has(id);
-    const entries: Entry[] = manual.map((t) => ({ ...t, dynamic: false, settled: isSettled(t.id) }));
+    const tt = anchor.tidiedThrough;
+    const isTidied = (id: string) => !!tt && (day < tt || (day === tt && isSettled(id)));
+    const entries: Entry[] = manual.map((t) => ({ ...t, dynamic: false, settled: isSettled(t.id), tidied: isTidied(t.id) }));
 
     if (!anchor.clearedThrough || day > anchor.clearedThrough) {
       for (const r of l.rules) {
@@ -75,7 +77,7 @@ export function computeDays(l: Ledger, from: string, to: string): Map<string, Da
         entries.push({
           id, date: day, type: r.type, amount: r.amount, memo: r.memo,
           isActive: ex?.isActive !== false, recurringId: r.id, isRecurring: true,
-          dynamic: true, settled: isSettled(id),
+          dynamic: true, settled: isSettled(id), tidied: isTidied(id),
         });
       }
     }
@@ -231,7 +233,7 @@ export function changeRule(l: Ledger, ruleId: string, from: string, values: Rule
  */
 export const tidy = (l: Ledger, today: string, balance: number, settled: string[]): Ledger => ({
   ...l,
-  anchor: { date: today, balance, settled, clearedThrough: l.anchor.clearedThrough },
+  anchor: { date: today, balance, settled, clearedThrough: l.anchor.clearedThrough, tidiedThrough: today },
 });
 
 // ---------- 예전 버전과의 호환 ----------
@@ -267,7 +269,7 @@ const pack = {
   rule: (r: RecurringTransaction) =>
     JSON.stringify([r.type, r.amount, r.memo, r.startDate, r.endDate ?? '', r.frequency, r.customInterval ?? 0]),
   ex: (e: RecurringException) => JSON.stringify([e.isActive !== false, !!e.isDeleted]),
-  anchor: (a: Anchor) => JSON.stringify([a.date, a.balance, [...a.settled].sort(), a.clearedThrough ?? '']),
+  anchor: (a: Anchor) => JSON.stringify([a.date, a.balance, [...a.settled].sort(), a.clearedThrough ?? '', a.tidiedThrough ?? '']),
 };
 const exKey = (e: RecurringException) => `${e.recurringId}|${e.date}`;
 const idOf = <T extends { id: string }>(x: T) => x.id;

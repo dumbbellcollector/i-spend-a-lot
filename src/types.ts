@@ -38,6 +38,8 @@ export interface Anchor {
   settled: string[];
   /** 예전 정리 기능이 지운 날짜. 이날까지의 반복 내역은 만들지 않는다 (새로 쓰지는 않음) */
   clearedThrough?: string;
+  /** 사용자가 마지막으로 정리한 날. 이날까지의 기록은 흐리게 보인다 */
+  tidiedThrough?: string;
 }
 
 export interface Ledger {
@@ -52,6 +54,8 @@ export interface Entry extends Transaction {
   dynamic: boolean;
   /** 맞춰 둔 잔고에 이미 들어 있어 다시 계산하지 않는 내역 */
   settled: boolean;
+  /** 사용자가 정리해서 기록으로만 남은 내역 */
+  tidied: boolean;
 }
 
 export interface Day {

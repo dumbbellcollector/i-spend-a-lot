@@ -11,22 +11,22 @@ export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
   return (
     <div>
       {showBalance && <p className="text-sm text-sub">
-        {day.balance === null ? '정리한 기록이에요. 앞으로의 잔고에는 영향이 없어요' : <>이날 잔고 <b className={`text-base ${day.balance < 0 ? 'text-neg' : 'text-ink'}`}>{won(day.balance)}</b></>}
+        {day.balance === null ? '지난 내역이에요. 앞으로의 잔고에는 영향이 없어요' : <>이날 잔고 <b className={`text-base ${day.balance < 0 ? 'text-neg' : 'text-ink'}`}>{won(day.balance)}</b></>}
       </p>}
       <ul className="my-3 divide-y divide-line">
         {day.entries.map((e) => (
           <li key={e.id} className="flex items-center">
             <button type="button" onClick={() => onEdit(e)} className={`flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-lg text-left ${e.isActive ? '' : 'opacity-50'}`}>
               <span className="min-w-0 flex-1">
-                <span className={`block truncate ${e.isActive ? '' : 'line-through'}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
-                {(e.isRecurring || (showBalance && e.settled)) && (
+                <span className={`block truncate ${e.isActive ? '' : 'line-through'} ${e.tidied ? 'italic text-faint' : ''}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
+                {(e.isRecurring || e.tidied) && (
                   <span className="flex items-center gap-1 text-[13px] text-sub">
                     {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{e.dynamic ? '반복' : '반복 (따로 고침)'}</>}
-                    {showBalance && e.settled && <span>{e.isRecurring && '· '}정리됨</span>}
+                    {e.tidied && <span>{e.isRecurring && '· '}정리됨</span>}
                   </span>
                 )}
               </span>
-              <span className={`shrink-0 font-semibold ${e.type === 'income' ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{won(e.amount)}</span>
+              <span className={`shrink-0 ${e.tidied ? 'italic text-faint' : `font-semibold ${e.type === 'income' ? 'text-accent' : 'text-neg'}`}`}>{e.tidied && '('}{e.type === 'income' ? '+' : '−'}{won(e.amount)}{e.tidied && ')'}</span>
             </button>
             {day.balance !== null && !e.settled && <Switch checked={e.isActive} onChange={() => onToggle(e)} label={`${e.memo || '내역'} 계산에 넣기`} />}
           </li>

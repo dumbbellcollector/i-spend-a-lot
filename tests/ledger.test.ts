@@ -81,6 +81,9 @@ test('지난 내역 정리: 기록은 모두 남고 잔고에는 영향을 주�
   const past = (x: Ledger) => [...L.computeDays(x, '2026-06-01', T).values()].flatMap((d) => d.entries).map((e) => [e.date, e.memo, e.amount]);
   assert.deepEqual(past(n), past(l));
   assert.ok(entry(n, '2026-11-14', 'card') && entry(n, '2026-11-03', '지난달'));
+  assert.equal(entry(l, '2026-11-14', 'card').tidied, false);
+  assert.ok(entry(n, '2026-11-14', 'card').tidied && entry(n, T, '오늘').tidied && !entry(n, '2026-12-23', '내일').tidied);
+  assert.ok(entry(decodeRow(encodeRow('u1', n, T), T), '2026-11-14', 'card').tidied);
   // 정리한 뒤 반복 내역을 고치거나 지워도 예전 기록은 그대로다
   assert.deepEqual(past(L.changeRule(n, 'card', '2027-01-14', rule('card', 1, '2027-01-14'))).sort(), past(n).sort());
   assert.deepEqual(past(L.endRule(n, 'card', '2027-01-14')), past(n));

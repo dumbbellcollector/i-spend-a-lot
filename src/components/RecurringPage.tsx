@@ -35,7 +35,7 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
                   <span className="block truncate">{rule.memo || t(type === 'income' ? '수입' : '지출')}</span>
                   <span className="text-[13px] text-sub">{frequencyLabel(rule)} · 다음 {shortDate(next)}{rule.endDate && ` · ${shortDate(rule.endDate)}까지`}</span>
                 </span>
-                <span className={`font-semibold ${type === 'income' ? 'text-accent' : ''}`}>{won(rule.amount)}</span>
+                <span className={`font-semibold ${type === 'income' ? 'text-accent' : 'text-neg'}`}>{won(rule.amount)}</span>
                 <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
               </button>
             </li>
