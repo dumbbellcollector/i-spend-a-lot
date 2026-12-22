@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: light;
-  --bg: #f2f2f7; --card: #ffffff;--fill: rgb(118 122 140 / 0.13); --line: rgb(60 64 80 / 0.12);
+  --page: #ffffff; --bg: #f2f2f7; --card: #ffffff;--fill: rgb(118 122 140 / 0.13); --line: rgb(60 64 80 / 0.12);
   --ink: #0b0c10; --sub: #494d5b; --faint: #5c6172;
   --accent: #0a55cc; --accent-soft: rgb(10 98 230 / 0.16); --on-accent: #ffffff;
   --neg: #c0182a; --neg-soft: #fde9ea; --on-neg: #ffffff;
@@ -13,7 +13,7 @@
 }
 :root.dark {
   color-scheme: dark;
-  --bg: #000000; --card: #1c1c1e;--fill: rgb(140 146 170 / 0.22); --line: rgb(200 205 225 / 0.14);
+  --page: #000000; --bg: #000000; --card: #1c1c1e;--fill: rgb(140 146 170 / 0.22); --line: rgb(200 205 225 / 0.14);
   --ink: #f5f6fa; --sub: #adb2c0; --faint: #9196a5;
   --accent: #69a9ff; --accent-soft: rgb(105 169 255 / 0.24); --on-accent: #041a3c;
   --neg: #ff8088; --neg-soft: #3a1519; --on-neg: #3a0408;
@@ -23,7 +23,7 @@
 
 @theme inline {
   --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif;
-  --color-bg: var(--bg); --color-card: var(--card); --color-fill: var(--fill); --color-line: var(--line);
+  --color-page: var(--page); --color-bg: var(--bg); --color-card: var(--card); --color-fill: var(--fill); --color-line: var(--line);
   --color-ink: var(--ink); --color-sub: var(--sub); --color-faint: var(--faint);
   --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
   --color-neg: var(--neg); --color-neg-soft: var(--neg-soft); --color-on-neg: var(--on-neg);
@@ -50,8 +50,6 @@
   backdrop-filter: none !important;
   box-shadow: 0 0 0 0.5px var(--glass-rim), 0 10px 30px -4px var(--glass-shade), 0 2px 6px var(--glass-rim) !important;
 }
-/* 유리 뒤로 숫자가 지나가도 글씨가 읽히게 둘레를 밝힌다 */
-@utility on-glass { filter: drop-shadow(0 0 2px var(--card)) drop-shadow(0 0 3px var(--card)); }
 /* 누르면 살짝 눌렸다가 튕겨 돌아온다 */
 @utility press {
   transition: scale 0.45s linear(0, 0.45 12%, 0.95 26%, 1.08 38%, 1.02 55%, 0.99 70%, 1);
@@ -61,7 +59,7 @@
 @utility edge-fade {
   &::before {
     content: ""; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none;
-    background: linear-gradient(color-mix(in srgb, var(--bg) 62%, transparent) 84%, transparent);
+    background: linear-gradient(color-mix(in srgb, var(--page) 62%, transparent) 84%, transparent);
     backdrop-filter: blur(20px);
     mask-image: linear-gradient(#000 88%, transparent);
   }

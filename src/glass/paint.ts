@@ -109,9 +109,10 @@ function chunkImage(el: Element, r: DOMRect): HTMLCanvasElement {
 
 /** 화면의 (left, top)부터 ctx 크기만큼을 그린다. 단위는 CSS px. */
 export function paintPage(ctx: CanvasRenderingContext2D, left: number, top: number, width: number, height: number) {
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  ctx.fillRect(0, 0, width, height);
   const page = currentSource();
+  const own = page ? getComputedStyle(page).backgroundColor : '';
+  ctx.fillStyle = own && own !== 'rgba(0, 0, 0, 0)' ? own : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  ctx.fillRect(0, 0, width, height);
   if (!page) return;
   let header: [Element, DOMRect] | null = null;
   for (const el of page.querySelectorAll('[data-chunk]')) {

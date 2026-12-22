@@ -32,7 +32,7 @@ const MAX_MONTHS_AHEAD = 36;
 const MAX_MONTHS_BACK = 24;
 const WEEK = [...'일월화수목금토'];
 
-/** 달마다 따로 묶어서 아래로 이어지는 달력. 매달 1일은 새 줄에서 시작한다. */
+/** 아래로 이어지는 달력. 애플 캘린더처럼 매달 1일은 새 줄에서 시작하고, 달 이름은 1일이 있는 칸 위에 놓인다. */
 export function Calendar({ ledger, days, today, selected, onSelect, range, onExtend, showBalance, onTitleTap, onToday, ref }: Props) {
   const { t, monthTitle, comrade } = useText();
   const header = useRef<HTMLElement>(null);
@@ -73,17 +73,17 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
 
   const monthDate = parseISO(`${month}-01`);
   return (
-    <div ref={scroller} data-glass-source onScroll={updateMonth} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ overflowAnchor: 'none' }}>
+    <div ref={scroller} data-glass-source onScroll={updateMonth} className="relative min-h-0 flex-1 overflow-y-auto bg-page overscroll-contain" style={{ overflowAnchor: 'none' }}>
         <header ref={header} data-chunk className="edge-fade sticky top-0 z-10 pt-[env(safe-area-inset-top)]">
-          <div className="flex items-center gap-3 px-4 pt-2 lg:pt-4">
-            <h1 onClick={onTitleTap} className="select-none whitespace-nowrap text-[30px] font-bold leading-tight tracking-tight">
-              {comrade ? monthTitle(monthDate) : <>{monthDate.getMonth() + 1}월 <span className="text-base font-medium text-sub">{monthDate.getFullYear()}</span></>}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-2 lg:pt-4">
+            <h1 onClick={onTitleTap} className="order-2 select-none whitespace-nowrap text-[25px] font-bold leading-tight tracking-tight">
+              {comrade ? monthTitle(monthDate) : <><span className="font-semibold text-faint opacity-60">{monthDate.getFullYear()}년</span> {monthDate.getMonth() + 1}월</>}
             </h1>
             <MonthTotal ledger={ledger} month={month} today={today} />
-            <button type="button" onClick={onToday} className="glass press relative isolate min-h-11 shrink-0 rounded-full px-4 text-[15px] font-bold"><Lens />{t('오늘')}</button>
+            <button type="button" onClick={onToday} className="glass press relative isolate order-3 min-h-11 justify-self-end rounded-full px-4 text-[15px] font-bold"><Lens />{t('오늘')}</button>
           </div>
-          <div className="grid grid-cols-7 pb-1 pt-2 text-center text-xs font-medium text-sub" aria-hidden>
-            {WEEK.map((w) => <span key={w}>{w}</span>)}
+          <div className="grid grid-cols-7 border-b border-line pb-1 pt-2 text-center text-xs font-medium" aria-hidden>
+            {WEEK.map((w, i) => <span key={w} className={i % 6 ? 'text-ink' : 'text-faint'}>{w}</span>)}
           </div>
         </header>
         {range.from > -MAX_MONTHS_BACK && (
@@ -95,24 +95,26 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
             {t('지난 날짜 보기')}
           </button>
         )}
-        <div ref={monthsEl} className="space-y-5">
+        <div ref={monthsEl}>
           {months.map((m, i) => {
             const first = `${m}-01`;
             const last = dayKey(endOfMonth(parseISO(first)));
             const from = range.from === 0 && i === 0 ? dayKey(startOfWeek(parseISO(today))) : dayKey(startOfWeek(parseISO(first)));
+            const column = parseISO(first).getDay();
             const weeks: string[] = [];
             for (let w = from; w <= last; w = shift(w, 7)) weeks.push(w);
             return (
               <section key={m} data-month={m} aria-label={monthTitle(parseISO(first))}>
                 {i > 0 && (
-                  <div data-chunk className="flex items-center gap-3 px-4 pb-2 pt-1">
-                    <h2 className="whitespace-nowrap text-[22px] font-bold tracking-tight">
-                      {Number(m.slice(5))}월{m.endsWith('-01') && <span className="text-sm font-medium text-sub"> {m.slice(0, 4)}</span>}
+                  <div data-chunk className="relative flex h-13 items-end pb-1">
+                    <h2 className={`absolute bottom-1 w-[calc(100%/7)] whitespace-nowrap text-center text-xl font-bold tracking-tight lg:pl-3 lg:text-left ${m === thisMonth ? 'text-accent' : ''}`} style={{ left: `${(column * 100) / 7}%` }}>
+                      {Number(m.slice(5))}월
                     </h2>
-                    <MonthTotal ledger={ledger} month={m} today={today} inline />
+                    {/* 합계는 달 이름의 반대쪽 빈자리에 */}
+                    <div className={`flex w-full px-3 ${column > 3 ? 'justify-start' : 'justify-end'}`}><MonthTotal ledger={ledger} month={m} today={today} inline /></div>
                   </div>
                 )}
-                <div className="overflow-hidden rounded-[22px]">
+                <div>
                   {weeks.map((w) => (
                     <Week key={w} start={w} month={m} days={days} today={today} onSelect={onSelect} showBalance={showBalance} showPast={range.from < 0}
                       selected={selected >= w && selected <= shift(w, 6) ? selected : null} />
@@ -143,7 +145,7 @@ function MonthTotal({ ledger, month, today, inline = false }: { ledger: Ledger; 
     return { income, expense };
   }, [ledger, month, isThisMonth, today]);
   return (
-    <p className={`min-w-0 flex-1 text-right text-[13px] font-semibold leading-[17px] ${inline ? 'flex justify-end gap-2' : ''}`}>
+    <p className={`whitespace-nowrap text-[13px] font-semibold leading-[17px] ${inline ? 'flex gap-2 pb-1' : ''}`}>
       <span className="block text-accent">{isThisMonth && <span className="font-normal text-sub">남은 </span>}+{compact(total.income)}</span>
       <span className="block text-neg">−{compact(total.expense)}</span>
     </p>
@@ -164,7 +166,7 @@ const Week = memo(function Week({ start, month, days, today, selected, onSelect,
 }) {
   const { t, won } = useText();
   return (
-    <div data-chunk className="grid grid-cols-7 border-t border-line bg-card first:border-t-0">
+    <div data-chunk className="grid grid-cols-7">
       {Array.from({ length: 7 }, (_, i) => shift(start, i)).map((day) => {
         const info = days.get(day);
         if (!info || !day.startsWith(month)) return <span key={day} />;
@@ -184,12 +186,13 @@ const Week = memo(function Week({ start, month, days, today, selected, onSelect,
           showBalance && info.balance !== null ? `잔고 ${won(info.balance)}` : '',
         ].filter(Boolean).join(', ');
         return (
+          <div key={day} className="flex min-w-0 border-t border-line">
           <button
-            key={day} id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
-            className={`flex min-h-16 min-w-0 flex-col items-center px-px pb-1.5 pt-1 text-center lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
+            id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
+            className={`flex min-h-16 w-full min-w-0 flex-col items-center px-px pb-1.5 pt-1 text-center lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
               ${day === selected ? 'rounded-2xl bg-accent-soft' : negative ? 'bg-neg-soft' : ''} ${past ? 'text-faint' : ''}`}
           >
-            <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-accent font-bold text-on-accent' : ''}`}>
+            <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-accent font-bold text-on-accent' : date.getDay() % 6 ? 'font-medium' : 'text-faint'}`}>
               {date.getDate()}
             </span>
             <span className="w-full lg:hidden">
@@ -214,6 +217,7 @@ const Week = memo(function Week({ start, month, days, today, selected, onSelect,
               <span className={`mt-auto w-full whitespace-nowrap pt-0.5 text-[11px] tracking-tight lg:text-right ${negative ? 'text-neg' : 'text-sub'}`}>{compact(info.balance)}</span>
             )}
           </button>
+          </div>
         );
       })}
     </div>

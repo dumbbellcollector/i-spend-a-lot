@@ -221,7 +221,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
           className="tab-pill absolute left-1 top-1 -z-10 h-13 w-[calc((100%-0.5rem)/3)] rounded-full lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-current={tab === id ? 'page' : undefined}
-            className={`press on-glass flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
+            className={`press flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
             <Icon className="size-6" aria-hidden />{t(label)}
           </button>
         ))}
