@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addMonths, addWeeks, endOfWeek, parseISO, startOfWeek } from 'date-fns';
+import { addWeeks, endOfWeek, parseISO, startOfWeek } from 'date-fns';
 import { CalendarDays, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
 import * as L from './lib/ledger';
 import { addBackup, loadLedger, saveLedger, wipeLocal } from './lib/storage';
-import { ComradeContext, dateLabel, shortDate, useText } from './lib/text';
+import { ComradeContext, dateLabel, useText } from './lib/text';
 import { useCloud } from './lib/useCloud';
-import { BalanceSheet } from './components/BalanceSheet';
 import { Calendar, type CalendarHandle } from './components/Calendar';
 import { DayView } from './components/DayView';
 import { EntrySheet, type Editing } from './components/EntrySheet';
 import { RecurringPage } from './components/RecurringPage';
 import { SettingsPage, type Theme } from './components/SettingsPage';
+import { TidySheet } from './components/TidySheet';
 import { Button, Sheet } from './components/ui';
 
 type Tab = 'calendar' | 'recurring' | 'settings';
@@ -97,7 +97,7 @@ export default function App() {
 }
 
 function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
-  const { t, won, comrade } = useText();
+  const { t, comrade } = useText();
   const today = useToday();
   const wide = useIsWide();
   const [theme, setTheme] = useTheme();
@@ -106,7 +106,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const { ledger } = store;
   const cloud = useCloud(store);
 
-  const [showBalance, setShowBalance] = useState(() => localStorage.getItem('bc_show_balance') === '1');
+  const [showBalance, setShowBalance] = useState(() => localStorage.getItem('bc_show_balance') !== '0');
   const toggleBalance = () => {
     localStorage.setItem('bc_show_balance', showBalance ? '0' : '1');
     setShowBalance(!showBalance);
@@ -116,7 +116,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const [selected, setSelected] = useState(today);
   const [dayOpen, setDayOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [balanceOpen, setBalanceOpen] = useState<null | 'set' | 'tidy'>(null);
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; before: Ledger; after: Ledger } | null>(null);
   const [range, setRange] = useState({ from: 0, to: 26 });
   const calendar = useRef<CalendarHandle>(null);
@@ -127,8 +127,6 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   }, [ledger, range, today]);
   const selectedDay = useMemo(() => days.get(selected) ?? L.computeDays(ledger, selected, selected).get(selected)!, [days, ledger, selected]);
   const todayInfo = days.get(today)!;
-  const todayBalance = todayInfo.balance ?? 0;
-  const low = useMemo(() => L.lowest(days, today, L.dayKey(addMonths(parseISO(today), 3))), [days, today]);
 
   const commit = (next: Ledger, message: string) => {
     setToast({ message, before: store.get(), after: next });
@@ -215,19 +213,6 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {tab === 'calendar' ? (
           <>
-            {showBalance && (
-              <div className="flex items-center gap-2 bg-card px-3 pt-2 text-[15px] lg:px-4">
-                <p className="min-w-0 flex-1">
-                  {t('오늘 잔고')} <b className={todayBalance < 0 ? 'text-neg' : ''}>{won(todayBalance)}</b>
-                  {low && low.date !== today && (
-                    <button type="button" onClick={() => goTo(low.date)} className={`block min-h-8 text-[13px] ${low.balance < 0 ? 'font-semibold text-neg' : 'text-sub'}`}>
-                      {t('석 달 안 최저')} {won(low.balance)} · {shortDate(low.date)}
-                    </button>
-                  )}
-                </p>
-                <Button className="min-h-11 shrink-0 text-[15px]" onClick={() => setBalanceOpen('set')}>{t('잔고 맞추기')}</Button>
-              </div>
-            )}
             <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
               showBalance={showBalance} onTitleTap={tapTitle} onToday={() => goTo(today)} />
             <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: selected < today ? today : selected })}
@@ -244,7 +229,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
                 onEdit={(rule, from) => setEditing({ mode: 'rule', rule, from })} />
             ) : (
               <SettingsPage ledger={ledger} today={today} cloud={cloud} theme={theme} onTheme={setTheme} showBalance={showBalance} onToggleBalance={toggleBalance}
-                onTidy={() => setBalanceOpen('tidy')} onSignOut={signOut} onReplace={replace} />
+                onTidy={() => setTidyOpen(true)} onSignOut={signOut} onReplace={replace} />
             )}
           </div>
         )}
@@ -261,15 +246,11 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
         <Sheet title={dateLabel(selected)} onClose={() => setDayOpen(false)} footer={toastView ? <div className="mx-auto">{toastView}</div> : undefined}>{dayView}</Sheet>
       )}
 
-      {balanceOpen && (
-        <BalanceSheet
-          ledger={ledger} today={today} entries={todayInfo.entries} current={todayBalance} clear={balanceOpen === 'tidy'} showBalance={showBalance}
-          onClose={() => setBalanceOpen(null)}
-          onSave={(next) => {
-            if (balanceOpen === 'tidy') replace(next, '지난 내역 정리 전', '지난 내역을 정리했어요');
-            else commit(next, '잔고를 맞췄어요');
-            setBalanceOpen(null);
-          }}
+      {tidyOpen && (
+        <TidySheet
+          ledger={ledger} today={today} entries={todayInfo.entries} current={todayInfo.balance ?? 0} showBalance={showBalance}
+          onClose={() => setTidyOpen(false)}
+          onSave={(next) => { replace(next, '지난 내역 정리 전', '지난 내역을 정리했어요'); setTidyOpen(false); }}
         />
       )}
       {editing && (

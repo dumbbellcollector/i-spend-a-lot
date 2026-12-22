@@ -36,7 +36,7 @@ export interface Anchor {
   balance: number;
   /** 기준일 내역 중 이미 balance에 반영된 것들의 id */
   settled: string[];
-  /** 이 날짜까지의 반복 내역은 정리되어 보이지 않는다 */
+  /** 예전 정리 기능이 지운 날짜. 이날까지의 반복 내역은 만들지 않는다 (새로 쓰지는 않음) */
   clearedThrough?: string;
 }
 

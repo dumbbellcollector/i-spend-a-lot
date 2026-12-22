@@ -11,7 +11,7 @@ export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
   return (
     <div>
       {showBalance && <p className="text-sm text-sub">
-        {day.balance === null ? '잔고를 맞춘 날 이전이라 잔고는 표시하지 않아요' : <>이날 잔고 <b className={`text-base ${day.balance < 0 ? 'text-neg' : 'text-ink'}`}>{won(day.balance)}</b></>}
+        {day.balance === null ? '정리한 기록이에요. 앞으로의 잔고에는 영향이 없어요' : <>이날 잔고 <b className={`text-base ${day.balance < 0 ? 'text-neg' : 'text-ink'}`}>{won(day.balance)}</b></>}
       </p>}
       <ul className="my-3 divide-y divide-line">
         {day.entries.map((e) => (
@@ -22,13 +22,13 @@ export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
                 {(e.isRecurring || (showBalance && e.settled)) && (
                   <span className="flex items-center gap-1 text-[13px] text-sub">
                     {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{e.dynamic ? '반복' : '반복 (따로 고침)'}</>}
-                    {showBalance && e.settled && <span>{e.isRecurring && '· '}오늘 잔고에 이미 반영</span>}
+                    {showBalance && e.settled && <span>{e.isRecurring && '· '}정리됨</span>}
                   </span>
                 )}
               </span>
               <span className={`shrink-0 font-semibold ${e.type === 'income' ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{won(e.amount)}</span>
             </button>
-            <Switch checked={e.isActive} onChange={() => onToggle(e)} label={`${e.memo || '내역'} 계산에 넣기`} />
+            {day.balance !== null && !e.settled && <Switch checked={e.isActive} onChange={() => onToggle(e)} label={`${e.memo || '내역'} 계산에 넣기`} />}
           </li>
         ))}
         {!day.entries.length && <li className="py-6 text-sub">내역이 없어요</li>}

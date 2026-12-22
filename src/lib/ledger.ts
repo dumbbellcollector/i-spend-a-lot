@@ -95,15 +95,6 @@ export function computeDays(l: Ledger, from: string, to: string): Map<string, Da
 
 export const balanceOn = (l: Ledger, day: string) => computeDays(l, day, day).get(day)?.balance ?? null;
 
-export function lowest(days: Map<string, Day>, from: string, to: string) {
-  let min: { date: string; balance: number } | null = null;
-  for (const [date, d] of days) {
-    if (date < from || date > to || d.balance === null) continue;
-    if (!min || d.balance < min.balance) min = { date, balance: d.balance };
-  }
-  return min;
-}
-
 // ---------- 변경 ----------
 
 const withSettled = (l: Ledger, oldId: string, id: string): Anchor =>
@@ -234,17 +225,14 @@ export function changeRule(l: Ledger, ruleId: string, from: string, values: Rule
   };
 }
 
-/** 오늘 실제 잔고로 맞춘다. clear면 오늘까지의 내역을 지우고 내일부터의 내역과 반복 규칙은 그대로 둔다. */
-export function setBalance(l: Ledger, today: string, balance: number, settled: string[], clear: boolean): Ledger {
-  const anchor: Anchor = { date: today, balance, settled, clearedThrough: l.anchor.clearedThrough };
-  if (!clear) return { ...l, anchor };
-  return {
-    anchor: { date: today, balance, settled: [], clearedThrough: today },
-    transactions: l.transactions.filter((t) => t.date > today),
-    rules: l.rules.filter((r) => !r.endDate || r.endDate > today),
-    exceptions: l.exceptions.filter((e) => e.date > today),
-  };
-}
+/**
+ * 오늘까지의 내역을 정리한다. 지우지 않고 기록으로 남기되, 잔고는 오늘 금액에서 새로 계산하므로 더는 영향을 주지 않는다.
+ * settled에 없는 오늘 내역은 아직 오가지 않은 돈으로 보고 계속 계산한다.
+ */
+export const tidy = (l: Ledger, today: string, balance: number, settled: string[]): Ledger => ({
+  ...l,
+  anchor: { date: today, balance, settled, clearedThrough: l.anchor.clearedThrough },
+});
 
 // ---------- 예전 버전과의 호환 ----------
 

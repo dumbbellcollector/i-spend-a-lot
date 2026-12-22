@@ -41,7 +41,7 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
   return (
     <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-32 pt-4">
       <Group title={t('지난 내역 정리')}>
-        <p className="text-[15px] text-sub">오늘까지의 내역을 지워요. 반복 내역과 내일부터의 내역은 그대로 남아요.</p>
+        <p className="text-[15px] text-sub">오늘까지의 내역을 기록으로 넘기고 지금 잔고에서 새로 시작해요. 지워지는 내역은 없고, 달력의 ‘지난 날짜 보기’에서 볼 수 있어요.</p>
         <Button tone="primary" className="w-full" onClick={onTidy}>정리하기</Button>
         <Button className="w-full" onClick={() => setOpen('backups')}>이전 상태로 되돌리기</Button>
       </Group>
@@ -149,7 +149,7 @@ function WipeSheet({ onClose, onWipe }: { onClose: () => void; onWipe: () => voi
   const [text, setText] = useState('');
   return (
     <Sheet title="전체 삭제" onClose={onClose} footer={<Button tone="danger" className="flex-1" disabled={text.trim() !== '삭제'} onClick={onWipe}>반복 내역까지 모두 삭제</Button>}>
-      <p className="mb-3 text-[15px]">월급, 카드값 같은 <b>반복 내역과 앞으로의 내역까지 모두</b> 지워져요. 지난 내역만 지우려면 ‘지난 내역 정리’를 쓰세요.</p>
+      <p className="mb-3 text-[15px]">월급, 카드값 같은 <b>반복 내역과 앞으로의 내역까지 모두</b> 지워져요. 지난 내역을 치우기만 하려면 ‘지난 내역 정리’를 쓰세요.</p>
       <label className="block text-sm text-sub">계속하려면 “삭제”라고 입력하세요
         <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className={`${inputClass} mt-1`} />
       </label>

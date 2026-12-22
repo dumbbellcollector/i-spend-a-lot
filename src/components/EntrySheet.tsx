@@ -109,7 +109,7 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
             {effect.dip && <span className="block text-neg">{shortDate(effect.dip)}에 잔고가 마이너스가 돼요</span>}
           </p>
         )}
-        {effect && effect.after === null && <p className="text-sm text-sub">잔고를 맞춘 날 이전이라 잔고에는 영향이 없어요</p>}
+        {effect && effect.after === null && <p className="text-sm text-sub">정리한 날짜라서 앞으로의 잔고에는 영향이 없어요</p>}
 
         <label className="block text-sm text-sub">{t('내용')}
           <input value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 신한카드" autoComplete="off" enterKeyHint="done" className={`${inputClass} mt-1`} />

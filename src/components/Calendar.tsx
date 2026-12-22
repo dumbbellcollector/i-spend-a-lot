@@ -89,8 +89,11 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
     const first = `${month}-01`;
     let [income, expense] = [0, 0];
     for (const d of computeDays(ledger, isThisMonth ? today : first, dayKey(endOfMonth(parseISO(first)))).values()) {
-      income += d.income;
-      expense += d.expense;
+      for (const e of d.entries) {
+        if (!e.isActive || (isThisMonth && e.settled)) continue;
+        if (e.type === 'income') income += e.amount;
+        else expense += e.amount;
+      }
     }
     return { income, expense };
   }, [ledger, month, isThisMonth, today]);
@@ -142,6 +145,7 @@ const Week = memo(function Week({ start, days, today, selected, onSelect, showBa
         if (!info) return <span key={day} />;
         const date = parseISO(day);
         const past = day < today;
+        const done = past || (info.entries.length > 0 && info.entries.every((e) => e.settled)); // 정리된 기록은 회색
         const active = info.entries.filter((e) => e.isActive).sort((a, b) => b.amount - a.amount);
         const names = active.map((e) => e.memo || t(e.type === 'income' ? '수입' : '지출'));
         const negative = showBalance && !past && info.balance !== null && info.balance < 0;
@@ -152,17 +156,17 @@ const Week = memo(function Week({ start, days, today, selected, onSelect, showBa
         return (
           <button
             key={day} id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
-            className={`flex min-h-11 min-w-0 flex-col items-center border-b border-line px-px pb-1 pt-0.5 text-center lg:min-h-16 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
+            className={`flex min-h-16 min-w-0 flex-col items-center border-b border-line px-px pb-1.5 pt-1 text-center lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
               ${negative ? 'bg-neg-soft' : date.getMonth() % 2 ? 'bg-card' : 'bg-bg'} ${day === selected ? 'ring-2 ring-inset ring-accent' : ''} ${past ? 'text-faint' : 'hover:bg-fill'}`}
           >
             <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-ink font-bold text-card' : date.getDate() === 1 ? 'font-bold' : ''}`}>
               {date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : date.getDate()}
             </span>
             <span className="w-full lg:hidden">
-              {info.income > 0 && <span className={`block text-xs font-semibold leading-[15px] tracking-tight ${past ? '' : 'text-accent'}`}>+{compact(info.income)}</span>}
-              {info.expense > 0 && <span className="block text-xs font-semibold leading-[15px] tracking-tight">−{compact(info.expense)}</span>}
+              {info.income > 0 && <span className={`block text-xs font-semibold leading-[15px] tracking-tight ${done ? 'text-faint' : 'text-accent'}`}>+{compact(info.income)}</span>}
+              {info.expense > 0 && <span className={`block text-xs font-semibold leading-[15px] tracking-tight ${done ? 'text-faint' : ''}`}>−{compact(info.expense)}</span>}
               {names.length > 0 && (
-                <span className={`flex justify-center text-[11px] leading-[14px] tracking-tight ${past ? '' : 'text-sub'}`}>
+                <span className={`flex justify-center text-[11px] leading-[14px] tracking-tight ${done ? 'text-faint' : 'text-sub'}`}>
                   <span className="overflow-hidden whitespace-nowrap">{names[0]}</span>
                   {names.length > 1 && <span className="shrink-0">+{names.length - 1}</span>}
                 </span>
@@ -170,14 +174,14 @@ const Week = memo(function Week({ start, days, today, selected, onSelect, showBa
             </span>
             <span className="hidden w-full lg:block">
               {info.entries.map((e) => (
-                <span key={e.id} className={`flex justify-between gap-1 text-[13px] leading-5 ${e.isActive ? '' : 'line-through opacity-50'}`}>
+                <span key={e.id} className={`flex justify-between gap-1 text-[13px] leading-5 ${e.isActive ? '' : 'line-through opacity-50'} ${e.settled ? 'text-faint' : ''}`}>
                   <span className="truncate">{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
-                  <span className={`shrink-0 font-semibold ${e.type === 'income' && !past ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{compact(e.amount)}</span>
+                  <span className={`shrink-0 font-semibold ${e.type === 'income' && !past && !e.settled ? 'text-accent' : ''}`}>{e.type === 'income' ? '+' : '−'}{compact(e.amount)}</span>
                 </span>
               ))}
             </span>
-            {showBalance && info.balance !== null && (active.length > 0 || day === today) && (
-              <span className={`mt-auto w-full whitespace-nowrap text-[11px] tracking-tight lg:text-right ${negative ? 'text-neg' : 'text-sub'}`}>={compact(info.balance)}</span>
+            {showBalance && info.balance !== null && (
+              <span className={`mt-auto w-full whitespace-nowrap pt-0.5 text-[11px] tracking-tight lg:text-right ${negative ? 'text-neg' : 'text-sub'}`}>{compact(info.balance)}</span>
             )}
           </button>
         );

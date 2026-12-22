@@ -65,25 +65,30 @@ test('31일 규칙은 2월부터 바꾸거나 정리해도 31일을 유지한다
     [...L.computeDays(x, '2027-01-01', '2027-04-30').values()].flatMap((d) => d.entries).map((e) => `${e.date}:${e.amount}`);
   assert.deepEqual(dates(L.changeRule(l, 'rent', '2027-02-28', rule('rent', 800, '2027-02-28'))),
     ['2027-01-31:700', '2027-02-28:800', '2027-03-31:800', '2027-04-30:800']);
-  assert.deepEqual(dates(L.setBalance(l, '2027-01-31', 0, [], true)), ['2027-02-28:700', '2027-03-31:700', '2027-04-30:700']);
+  assert.deepEqual(dates({ ...l, anchor: { ...l.anchor, clearedThrough: '2027-01-31' } }), ['2027-02-28:700', '2027-03-31:700', '2027-04-30:700']);
 });
 
-test('지난 내역 정리: 내일 이후 내역, 고친 금액, 반복 규칙이 남는다', () => {
+test('지난 내역 정리: 기록은 모두 남고 잔고에는 영향을 주지 않는다', () => {
   let l = L.addTransaction(base(), { type: 'expense', amount: 100, memo: '오늘', date: T });
+  l = L.addTransaction(l, { type: 'expense', amount: 50, memo: '지난달', date: '2026-11-03' });
   l = L.addTransaction(l, { type: 'expense', amount: 200, memo: '내일', date: '2026-12-23' });
   const jan = entry(l, '2027-01-14', 'card');
   l = L.editEntry(l, jan, { ...jan, amount: 1_000_000 });
-  const n = L.setBalance(l, T, 500_000, [], true);
+  const n = L.tidy(l, T, 500_000, [entry(l, T, '오늘').id]);
   assert.equal(bal(n, T), 500_000);
   assert.equal(bal(n, '2026-12-23'), 499_800);
   assert.equal(bal(n, '2027-01-14'), 2_699_800);
-  assert.equal(n.rules.length, 2);
-  assert.ok([...L.computeDays(n, '2026-06-01', T).values()].every((d) => !d.entries.length));
+  const past = (x: Ledger) => [...L.computeDays(x, '2026-06-01', T).values()].flatMap((d) => d.entries).map((e) => [e.date, e.memo, e.amount]);
+  assert.deepEqual(past(n), past(l));
+  assert.ok(entry(n, '2026-11-14', 'card') && entry(n, '2026-11-03', '지난달'));
+  // 정리한 뒤 반복 내역을 고치거나 지워도 예전 기록은 그대로다
+  assert.deepEqual(past(L.changeRule(n, 'card', '2027-01-14', rule('card', 1, '2027-01-14'))).sort(), past(n).sort());
+  assert.deepEqual(past(L.endRule(n, 'card', '2027-01-14')), past(n));
 });
 
 test('잔고를 맞춘 뒤 오늘 추가한 지출은 빠지고, 이미 반영된 것은 다시 빠지지 않는다', () => {
   let l = L.addTransaction(base(), { type: 'expense', amount: 100, memo: 'a', date: T });
-  l = L.setBalance(l, T, 1000, [entry(l, T, 'a').id], false);
+  l = L.tidy(l, T, 1000, [entry(l, T, 'a').id]);
   assert.equal(bal(l, T), 1000);
   l = L.addTransaction(l, { type: 'expense', amount: 300, memo: 'b', date: T });
   assert.equal(bal(l, T), 700);
@@ -112,7 +117,7 @@ test('클라우드 왕복, 예전 앱에서 기초 자산을 바꾼 경우', () 
   const l = L.addTransaction(base(), { type: 'expense', amount: 5, memo: '', date: '2026-12-24' });
   const row = encodeRow('u1', l, T);
   assert.ok(L.same(decodeRow(row, T), l));
-  const other = encodeRow('u1', L.setBalance(l, T, 0, [], false), T);
+  const other = encodeRow('u1', L.tidy(l, T, 0, []), T);
   assert.equal(bal(decodeRow({ ...row, initial_balance_enc: other.initial_balance_enc }, T), T), 0);
   assert.throws(() => decodeRow({ ...row, user_id: 'u2' }, T));
 });
