@@ -1,32 +1,62 @@
 export type TransactionType = 'income' | 'expense';
+export type FrequencyType = 'daily' | 'weekly' | 'monthly' | 'custom';
 
 export interface Transaction {
   id: string;
-  date: string; // ISO string
+  date: string; // yyyy-MM-dd (예전 데이터는 ISO 문자열이며 읽을 때 변환한다)
   type: TransactionType;
   amount: number;
   memo: string;
   isActive: boolean;
-  recurringId?: string; // ID of the recurring transaction series (if archived)
-  isRecurring?: boolean; // Flag to identify recurring transactions
+  recurringId?: string;
+  isRecurring?: boolean;
 }
-
-export type FrequencyType = 'daily' | 'weekly' | 'monthly' | 'custom';
 
 export interface RecurringTransaction {
   id: string;
   type: TransactionType;
   amount: number;
   memo: string;
-  startDate: string; // yyyy-MM-dd
-  endDate?: string; // yyyy-MM-dd, optional
+  startDate: string;
+  endDate?: string;
   frequency: FrequencyType;
-  customInterval?: number; // every X days
+  customInterval?: number;
 }
 
 export interface RecurringException {
   recurringId: string;
-  date: string; // yyyy-MM-dd
-  isActive?: boolean;  // false if toggled off
-  isDeleted?: boolean; // true if completely deleted from that day
+  date: string;
+  isActive?: boolean;
+  isDeleted?: boolean;
+}
+
+/** 잔고 기준점: `date` 하루가 끝났을 때의 실제 통장 잔고. 이후 잔고는 전부 여기서부터 계산한다. */
+export interface Anchor {
+  date: string;
+  balance: number;
+  /** 기준일 내역 중 이미 balance에 반영된 것들의 id */
+  settled: string[];
+  /** 이 날짜까지의 반복 내역은 정리되어 보이지 않는다 */
+  clearedThrough?: string;
+}
+
+export interface Ledger {
+  anchor: Anchor;
+  transactions: Transaction[];
+  rules: RecurringTransaction[];
+  exceptions: RecurringException[];
+}
+
+export interface Entry extends Transaction {
+  /** 반복 규칙에서 자동으로 만들어진 내역 */
+  dynamic: boolean;
+  /** 맞춰 둔 잔고에 이미 들어 있어 다시 계산하지 않는 내역 */
+  settled: boolean;
+}
+
+export interface Day {
+  entries: Entry[];
+  income: number;
+  expense: number;
+  balance: number | null; // 기준일 이전은 null
 }
