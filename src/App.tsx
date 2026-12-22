@@ -203,37 +203,37 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     />
   );
   const toastView = toast && (
-    <div role="status" className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-2xl bg-ink pl-4 pr-1 text-[15px] text-card">
+    <div role="status" className="glass-thick pointer-events-auto flex min-h-12 items-center gap-1 rounded-full pl-5 pr-2 text-[15px]">
       <span className="max-w-52 truncate">{toast.message}</span>
-      <button type="button" onClick={undo} className="min-h-11 px-3 font-semibold underline underline-offset-4">{t('되돌리기')}</button>
+      <button type="button" onClick={undo} className="min-h-11 px-3 font-semibold text-accent">{t('되돌리기')}</button>
     </div>
   );
   const daySheet = !wide && tab === 'calendar' && dayOpen;
 
   return (
-    <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] lg:flex-row">
-      <nav aria-label="주 메뉴" className="order-last grid grid-cols-3 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:order-first lg:flex lg:w-24 lg:flex-col lg:gap-2 lg:border-r lg:border-t-0 lg:pt-4">
+    <div className="relative flex h-dvh flex-col lg:flex-row lg:gap-3 lg:p-3">
+      <nav aria-label="주 메뉴" className="glass absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 z-20 grid w-64 grid-cols-3 rounded-full p-1 lg:static lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-current={tab === id ? 'page' : undefined}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs lg:min-h-16 ${tab === id ? 'font-semibold text-accent' : 'text-sub'}`}>
+            className={`press flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'bg-fill font-semibold text-accent' : 'text-ink'}`}>
             <Icon className="size-6" aria-hidden />{t(label)}
           </button>
         ))}
       </nav>
 
-      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden lg:rounded-[28px]">
         {tab === 'calendar' ? (
           <>
             <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
               showBalance={showBalance} onTitleTap={tapTitle} onToday={goToday} />
             <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: selected < today ? today : selected })}
-              className="absolute bottom-4 right-4 grid size-14 place-items-center rounded-2xl bg-accent text-on-accent shadow-lg lg:hidden">
+              className="glass press absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-4 z-20 grid size-15 place-items-center rounded-full text-accent lg:hidden">
               <Plus className="size-7" aria-hidden />
             </button>
           </>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <h1 className="mx-auto max-w-xl px-5 pt-5 text-2xl font-bold">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
+            <h1 className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
             {tab === 'recurring' ? (
               <RecurringPage ledger={ledger} today={today}
                 onAdd={() => setEditing({ mode: 'new', date: today, repeat: true })}
@@ -244,12 +244,12 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
             )}
           </div>
         )}
-        {!daySheet && toast && <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-start px-4 lg:justify-center">{toastView}</div>}
+        {!daySheet && toast && <div className="pointer-events-none absolute inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4 lg:bottom-4">{toastView}</div>}
       </main>
 
       {wide && tab === 'calendar' && (
-        <aside className="w-88 shrink-0 overflow-y-auto border-l border-line bg-card p-5" aria-label="선택한 날의 내역">
-          <h2 className="mb-1 text-lg font-semibold">{dateLabel(selected)}</h2>
+        <aside className="w-88 shrink-0 overflow-y-auto rounded-[28px] bg-card p-6" aria-label="선택한 날의 내역">
+          <h2 className="mb-1 text-xl font-bold tracking-tight">{dateLabel(selected)}</h2>
           {dayView}
         </aside>
       )}

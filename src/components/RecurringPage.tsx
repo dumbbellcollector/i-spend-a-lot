@@ -24,10 +24,10 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
     return (
       <section>
         <div className="mb-2 flex items-baseline justify-between px-1">
-          <h2 className="text-lg font-semibold">{t(title)}</h2>
+          <h2 className="text-[17px] font-semibold">{t(title)}</h2>
           {monthly > 0 && <span className="text-sm text-sub">매월 {won(monthly)}</span>}
         </div>
-        <ul className="divide-y divide-line rounded-2xl bg-card px-4">
+        <ul className="divide-y divide-line rounded-[26px] bg-card px-4">
           {list.map(({ rule, next }) => (
             <li key={rule.id}>
               <button type="button" onClick={() => onEdit(rule, next)} className="flex min-h-16 w-full items-center gap-2 rounded-lg text-left">
@@ -46,7 +46,7 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-32 pt-4">
+    <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-36 pt-4">
       {group('income', '반복 수입')}
       {group('expense', '반복 지출')}
       {!items.length && <p className="py-10 text-center text-sub">월급, 카드값, 월세처럼 매달 오가는 돈을 넣어 두면<br />달력에 자동으로 들어가요</p>}

@@ -38,7 +38,7 @@ export function TidySheet({ ledger, today, entries, current, showBalance, onClos
             ))}
           </fieldset>
         )}
-        <p className="rounded-xl bg-fill px-4 py-3 text-[15px]">
+        <p className="rounded-2xl bg-fill px-4 py-3 text-[15px]">
           지워지는 내역은 없어요. 오늘까지의 내역은 (흐린 괄호) 기록으로 남고{showBalance ? ', 앞으로의 잔고는 이 금액부터 다시 계산해요' : ' 계산에서 빠져요'}. 달력 맨 위 ‘지난 날짜 보기’에서 볼 수 있어요.
         </p>
       </div>

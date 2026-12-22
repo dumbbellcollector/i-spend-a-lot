@@ -19,15 +19,15 @@ export function Sheet({ title, onClose, children, footer }: { title: ReactNode; 
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => e.target === ref.current && onClose()}
     >
-      <div className="flex max-h-[94%] w-full max-w-md flex-col rounded-t-3xl bg-card sm:rounded-3xl">
-        <header className="flex items-center justify-between gap-2 pl-5 pr-2 pt-3">
-          <h2 id={id} className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="grid size-11 place-items-center rounded-full text-sub hover:bg-fill">
+      <div className="glass-thick mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[calc(100%-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[34px]">
+        <header className="flex items-center justify-between gap-2 pl-6 pr-3 pt-3">
+          <h2 id={id} className="text-xl font-bold tracking-tight">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="닫기" className="press grid size-11 place-items-center rounded-full bg-fill text-sub">
             <X className="size-5" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-2">{children}</div>
-        {footer && <footer className="flex gap-2 px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</footer>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4 pt-2">{children}</div>
+        {footer && <footer className="flex gap-2 px-4 pb-4 pt-2">{footer}</footer>}
       </div>
     </dialog>
   );
@@ -41,18 +41,18 @@ const TONES: Record<Tone, string> = {
   dangerSoft: 'bg-neg-soft text-neg',
 };
 export function Button({ tone = 'plain', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
-  return <button type="button" {...props} className={`min-h-12 rounded-2xl px-4 font-semibold active:opacity-80 ${TONES[tone]} ${className}`} />;
+  return <button type="button" {...props} className={`press min-h-13 rounded-full px-5 font-semibold ${TONES[tone]} ${className}`} />;
 }
 
 export function Segmented<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-fill p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-full bg-fill p-1">
       {options.map((o) => (
         <button
           key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={`min-h-10 flex-1 rounded-lg px-2 text-[15px] ${value === o.value ? 'bg-card font-semibold text-ink' : 'text-sub'}`}
+          className={`min-h-10 flex-1 rounded-full px-2 text-[15px] ${value === o.value ? 'glass font-semibold text-ink' : 'text-sub'}`}
         >
           {o.label}
         </button>
@@ -63,9 +63,9 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onChange} className="grid h-11 w-14 shrink-0 place-items-center">
-      <span className={`flex h-7 w-12 rounded-full p-0.5 transition-colors ${checked ? 'justify-end bg-accent' : 'justify-start bg-faint'}`}>
-        <span className="size-6 rounded-full bg-white" />
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onChange} className="grid h-11 w-17 shrink-0 place-items-center">
+      <span className={`flex h-7 w-15 rounded-full p-0.5 transition-colors ${checked ? 'justify-end bg-accent' : 'justify-start bg-faint'}`}>
+        <span className="h-6 w-9 rounded-full bg-white shadow-sm" />
       </span>
     </button>
   );
@@ -109,4 +109,4 @@ export function AmountInput({ value, onChange, label, autoFocus, allowNegative }
   );
 }
 
-export const inputClass = 'min-h-12 w-full min-w-0 rounded-xl bg-fill px-3 text-ink outline-none focus:ring-2 focus:ring-accent';
+export const inputClass = 'min-h-12 w-full min-w-0 rounded-2xl bg-fill px-4 text-ink outline-none focus:ring-2 focus:ring-accent';

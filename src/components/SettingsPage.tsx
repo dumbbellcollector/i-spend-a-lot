@@ -26,8 +26,8 @@ interface Props {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-lg font-semibold">{title}</h2>
-      <div className="space-y-3 rounded-2xl bg-card p-4">{children}</div>
+      <h2 className="mb-2 px-1 text-[17px] font-semibold">{title}</h2>
+      <div className="space-y-3 rounded-[26px] bg-card p-4">{children}</div>
     </section>
   );
 }
@@ -39,7 +39,7 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
   const statusText = { idle: '연결 중', syncing: '저장 중', saved: '모든 기기에 저장됨', error: '저장하지 못했어요. 이 기기에는 남아 있어요' }[cloud.status];
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-32 pt-4">
+    <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-36 pt-4">
       <Group title={t('지난 내역 정리')}>
         <p className="text-[15px] text-sub">오늘까지의 내역을 기록으로 넘기고 지금 잔고에서 새로 시작해요. 지워지는 내역은 없고, 달력의 ‘지난 날짜 보기’에서 볼 수 있어요.</p>
         <Button tone="primary" className="w-full" onClick={onTidy}>정리하기</Button>

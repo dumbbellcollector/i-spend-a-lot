@@ -95,7 +95,7 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
           {source && (
             <div className="mt-2 grid grid-cols-4 gap-2">
               {STEPS.map((s) => (
-                <button key={s} type="button" onClick={() => setAmount((a) => Math.max(0, (a ?? 0) + s) || null)} className="min-h-11 rounded-xl bg-fill text-[15px]">
+                <button key={s} type="button" onClick={() => setAmount((a) => Math.max(0, (a ?? 0) + s) || null)} className="press min-h-11 rounded-full bg-fill text-[15px]">
                   {s > 0 ? '+' : '−'}{Math.abs(s) / 10000}만
                 </button>
               ))}
@@ -103,7 +103,7 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
           )}
         </div>
         {effect && effect.after !== null && (
-          <p className={`rounded-xl px-4 py-3 text-[15px] ${effect.dip ? 'bg-neg-soft' : 'bg-accent-soft'}`} aria-live="polite">
+          <p className={`rounded-2xl px-4 py-3 text-[15px] ${effect.dip ? 'bg-neg-soft' : 'bg-accent-soft'}`} aria-live="polite">
             {shortDate(date)} 잔고 {effect.before !== effect.after && effect.before !== null && <span className="text-sub">{won(effect.before)} → </span>}
             <b>{won(effect.after)}</b>
             {effect.dip && <span className="block text-neg">{shortDate(effect.dip)}에 잔고가 마이너스가 돼요</span>}

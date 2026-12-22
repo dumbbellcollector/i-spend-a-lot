@@ -32,7 +32,8 @@ const WEEK = [...'일월화수목금토'];
 
 /** 달 사이 여백 없이 주가 계속 이어지는 달력. 내역이 없는 주는 낮아져서 더 많은 날짜가 보인다. */
 export function Calendar({ ledger, days, today, selected, onSelect, range, onExtend, showBalance, onTitleTap, onToday, ref }: Props) {
-  const { t, monthTitle } = useText();
+  const { t, monthTitle, comrade } = useText();
+  const header = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const weeksEl = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -44,7 +45,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
 
   // 맨 위에 보이는 주가 속한 달을 제목에 표시한다
   const updateMonth = () => {
-    const top = scroller.current!.scrollTop;
+    const top = scroller.current!.scrollTop + header.current!.offsetHeight;
     const first = [...weeksEl.current!.children].find((el) => (el as HTMLElement).offsetTop + el.clientHeight / 2 > top) as HTMLElement | undefined;
     if (first?.dataset.month) setMonth(first.dataset.month);
   };
@@ -69,7 +70,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
 
   // 다른 탭에 다녀와도 이번 주부터 보인다
   useLayoutEffect(() => {
-    if (range.from < 0) scroller.current!.scrollTop = (weeksEl.current!.children[-range.from] as HTMLElement).offsetTop;
+    if (range.from < 0) scroller.current!.scrollTop = (weeksEl.current!.children[-range.from] as HTMLElement).offsetTop - header.current!.offsetHeight;
   }, []);
 
   useEffect(() => {
@@ -86,6 +87,7 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
   }));
 
   // 이번 달은 앞으로 남은 금액만, 다른 달은 한 달 전체
+  const monthDate = parseISO(`${month}-01`);
   const isThisMonth = month === today.slice(0, 7);
   const total = useMemo(() => {
     const first = `${month}-01`;
@@ -101,25 +103,27 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
   }, [ledger, month, isThisMonth, today]);
 
   return (
-    <>
-      <div className="border-b border-line bg-card px-3 pt-2 lg:px-4">
-        <div className="flex min-h-11 items-center gap-2">
-          <h1 onClick={onTitleTap} className="select-none whitespace-nowrap text-xl font-bold">{monthTitle(parseISO(`${month}-01`))}</h1>
-          <p className="min-w-0 flex-1 truncate text-right text-[13px] text-sub">
-            {isThisMonth && '남은 '}<span className="font-semibold text-accent">+{compact(total.income)}</span> <span className="font-semibold text-neg">−{compact(total.expense)}</span>
-          </p>
-          <button type="button" onClick={onToday} className="min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">{t('오늘')}</button>
-        </div>
-        <div className="grid grid-cols-7 pb-1 text-center text-xs text-sub" aria-hidden>
-          {WEEK.map((w) => <span key={w}>{w}</span>)}
-        </div>
-      </div>
-      <div ref={scroller} onScroll={updateMonth} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ overflowAnchor: 'none' }}>
+    <div ref={scroller} onScroll={updateMonth} className="relative min-h-0 flex-1 scroll-pt-32 overflow-y-auto overscroll-contain" style={{ overflowAnchor: 'none' }}>
+        <header ref={header} className="edge-fade sticky top-0 z-10 pt-[env(safe-area-inset-top)]">
+          <div className="flex items-center gap-3 px-4 pt-2 lg:pt-4">
+            <h1 onClick={onTitleTap} className="select-none whitespace-nowrap text-[30px] font-bold leading-tight tracking-tight">
+              {comrade ? monthTitle(monthDate) : <>{monthDate.getMonth() + 1}월 <span className="text-base font-medium text-sub">{monthDate.getFullYear()}</span></>}
+            </h1>
+            <p className="min-w-0 flex-1 text-right text-[13px] leading-[17px]">
+              <span className="block font-semibold text-accent">{isThisMonth && <span className="font-normal text-sub">남은 </span>}+{compact(total.income)}</span>
+              <span className="block font-semibold text-neg">−{compact(total.expense)}</span>
+            </p>
+            <button type="button" onClick={onToday} className="glass press min-h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold">{t('오늘')}</button>
+          </div>
+          <div className="grid grid-cols-7 pb-1 pt-2 text-center text-xs font-medium text-sub" aria-hidden>
+            {WEEK.map((w) => <span key={w}>{w}</span>)}
+          </div>
+        </header>
         {range.from > -104 && (
           <button
             type="button"
             onClick={() => { oldHeight.current = scroller.current!.scrollHeight; onExtend({ ...range, from: range.from - 5 }); }}
-            className="min-h-9 w-full text-[13px] text-accent"
+            className="mx-auto mb-1 block min-h-9 px-4 text-[13px] font-medium text-accent"
           >
             {t('지난 날짜 보기')}
           </button>
@@ -130,9 +134,8 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
               selected={selected >= w && selected <= shift(w, 6) ? selected : null} />
           ))}
         </div>
-        <div ref={sentinel} className="h-20 lg:h-4" />
-      </div>
-    </>
+        <div ref={sentinel} className="h-28 lg:h-4" />
+    </div>
   );
 }
 
@@ -172,22 +175,21 @@ const Week = memo(function Week({ start, days, today, selected, onSelect, showBa
         return (
           <button
             key={day} id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
-            className={`flex min-h-16 min-w-0 flex-col items-center border-b border-line px-px pb-1.5 pt-1 text-center lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
-              ${negative ? 'bg-neg-soft' : date.getMonth() % 2 ? 'bg-card' : 'bg-bg'} ${day === selected ? 'ring-2 ring-inset ring-accent' : ''} ${past ? 'text-faint' : 'hover:bg-fill'}`}
+            className={`flex min-h-16 min-w-0 flex-col items-center border-t border-line px-px pb-1.5 pt-1 text-center transition-colors lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
+              ${day === selected ? 'rounded-2xl bg-accent-soft' : negative ? 'bg-neg-soft' : date.getMonth() % 2 ? 'bg-card' : ''} ${past ? 'text-faint' : ''}`}
           >
-            <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-ink font-bold text-card' : date.getDate() === 1 ? 'font-bold' : ''}`}>
+            <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-accent font-bold text-on-accent' : date.getDate() === 1 ? 'font-bold' : ''}`}>
               {date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : date.getDate()}
             </span>
             <span className="w-full lg:hidden">
               {lines.map((l) => (
                 <span key={`${l.type}${l.ghost}`} className={`block text-xs leading-[15px] tracking-tight ${amountStyle(l.type, l.ghost)}`}>{amountText(l.type, l.sum, l.ghost)}</span>
               ))}
-              {names.length > 0 && (
-                <span className={`flex justify-center text-[11px] leading-[14px] tracking-tight ${isGhost(entries[0]) ? 'italic text-faint opacity-70' : 'text-sub'}`}>
-                  <span className="overflow-hidden whitespace-nowrap">{names[0]}</span>
-                  {names.length > 1 && <span className="shrink-0">+{names.length - 1}</span>}
-                </span>
-              )}
+              {/* 이름은 두 개까지 한 줄씩. "+"는 금액에만 쓴다. */}
+              {entries.slice(0, 2).map((e, i) => (
+                <span key={e.id} className={`block overflow-hidden whitespace-nowrap text-[10.5px] leading-[13px] tracking-tighter ${isGhost(e) ? 'italic text-faint opacity-70' : 'text-sub'}`}>{names[i]}</span>
+              ))}
+              {names.length > 2 && <span className="block text-[10.5px] leading-[13px] text-faint">외 {names.length - 2}건</span>}
             </span>
             <span className="hidden w-full lg:block">
               {entries.map((e) => (
