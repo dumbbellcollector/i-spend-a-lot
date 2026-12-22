@@ -4,20 +4,20 @@
 
 :root {
   color-scheme: light;
-  --bg: #f3f4f8; --card: #ffffff; --fill: rgb(118 122 140 / 0.13); --line: rgb(60 64 80 / 0.12);
-  --ink: #0b0c10; --sub: #5a5e6b; --faint: #6d7280;
-  --accent: #0a62e6; --accent-soft: #dfeafd; --on-accent: #ffffff;
-  --neg: #cf1f2e; --neg-soft: #fde9ea; --on-neg: #ffffff;
-  --glass: rgb(255 255 255 / 0.76); --glass-thick: rgb(250 251 254 / 0.86);
+  --bg: #f2f2f7; --card: #ffffff;--fill: rgb(118 122 140 / 0.13); --line: rgb(60 64 80 / 0.12);
+  --ink: #0b0c10; --sub: #494d5b; --faint: #5c6172;
+  --accent: #0a55cc; --accent-soft: rgb(10 98 230 / 0.16); --on-accent: #ffffff;
+  --neg: #c0182a; --neg-soft: #fde9ea; --on-neg: #ffffff;
+  --glass: rgb(255 255 255 / 0.5); --glass-thick: rgb(250 251 254 / 0.72);
   --glass-edge: rgb(255 255 255 / 0.95); --glass-shade: rgb(20 24 40 / 0.14); --glass-rim: rgb(20 24 40 / 0.07);
 }
 :root.dark {
   color-scheme: dark;
-  --bg: #000000; --card: #121317; --fill: rgb(140 146 170 / 0.22); --line: rgb(200 205 225 / 0.14);
+  --bg: #000000; --card: #1c1c1e;--fill: rgb(140 146 170 / 0.22); --line: rgb(200 205 225 / 0.14);
   --ink: #f5f6fa; --sub: #adb2c0; --faint: #9196a5;
-  --accent: #69a9ff; --accent-soft: #14294a; --on-accent: #041a3c;
+  --accent: #69a9ff; --accent-soft: rgb(105 169 255 / 0.24); --on-accent: #041a3c;
   --neg: #ff8088; --neg-soft: #3a1519; --on-neg: #3a0408;
-  --glass: rgb(44 47 58 / 0.74); --glass-thick: rgb(28 30 37 / 0.88);
+  --glass: rgb(44 47 58 / 0.5); --glass-thick: rgb(28 30 37 / 0.74);
   --glass-edge: rgb(255 255 255 / 0.22); --glass-shade: rgb(0 0 0 / 0.5); --glass-rim: rgb(255 255 255 / 0.08);
 }
 
@@ -44,6 +44,14 @@
   backdrop-filter: blur(30px) saturate(190%);
   box-shadow: inset 0 1px 0.5px var(--glass-edge), 0 0 0 0.5px var(--glass-rim), 0 16px 48px -8px var(--glass-shade);
 }
+/* 유리(Lens)가 그려지고 있으면 CSS로 흉내 낸 유리는 끈다 */
+[data-lens] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 0 0 0.5px var(--glass-rim), 0 10px 30px -4px var(--glass-shade), 0 2px 6px var(--glass-rim) !important;
+}
+/* 유리 뒤로 숫자가 지나가도 글씨가 읽히게 둘레를 밝힌다 */
+@utility on-glass { filter: drop-shadow(0 0 2px var(--card)) drop-shadow(0 0 3px var(--card)); }
 /* 누르면 살짝 눌렸다가 튕겨 돌아온다 */
 @utility press {
   transition: scale 0.45s linear(0, 0.45 12%, 0.95 26%, 1.08 38%, 1.02 55%, 0.99 70%, 1);
@@ -53,9 +61,9 @@
 @utility edge-fade {
   &::before {
     content: ""; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none;
-    background: linear-gradient(var(--bg) 55%, transparent);
-    backdrop-filter: blur(10px);
-    mask-image: linear-gradient(#000 80%, transparent);
+    background: linear-gradient(color-mix(in srgb, var(--bg) 62%, transparent) 84%, transparent);
+    backdrop-filter: blur(20px);
+    mask-image: linear-gradient(#000 88%, transparent);
   }
 }
 
@@ -84,7 +92,7 @@ dialog.sheet {
   margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden;
 }
 dialog.sheet[open] { display: flex; align-items: flex-end; justify-content: center; }
-dialog.sheet::backdrop { background: rgb(8 10 20 / 0.28); }
+dialog.sheet::backdrop { background: rgb(8 10 20 / 0.16); }
 dialog.sheet > div { animation: rise 0.5s linear(0, 0.38 12%, 0.88 28%, 1.02 42%, 1.015 60%, 1); }
 @keyframes rise { from { transform: translateY(60%) scale(0.97); } }
 @media (min-width: 640px) { dialog.sheet[open] { align-items: center; } }
@@ -96,5 +104,13 @@ dialog.sheet > div { animation: rise 0.5s linear(0, 0.38 12%, 0.88 28%, 1.02 42%
   * { animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root { --glass: var(--card); --glass-thick: var(--card); }
+  :root { --card: #ffffff; --glass: #ffffff; --glass-thick: #ffffff; }
+  :root.dark { --card: #1c1c1e; --glass: #22252e; --glass-thick: #22252e; }
 }
+/* 고른 탭으로 미끄러져 가는 작은 렌즈 */
+.tab-pill {
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.55s linear(0, 0.4 14%, 0.9 28%, 1.04 42%, 1.01 62%, 1);
+}
+@media (width >= 64rem) { .tab-pill { transform: translateY(calc(var(--i) * (100% + 0.25rem))); } }
+:not([data-lens]) > .tab-pill { background: var(--fill); }

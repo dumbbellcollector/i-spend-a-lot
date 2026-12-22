@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { Lens } from '../glass/Lens';
 import { useText } from '../lib/text';
 
 export function Sheet({ title, onClose, children, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
@@ -19,7 +20,8 @@ export function Sheet({ title, onClose, children, footer }: { title: ReactNode; 
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => e.target === ref.current && onClose()}
     >
-      <div className="glass-thick mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[calc(100%-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[34px]">
+      <div className="glass-thick relative isolate mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[calc(100%-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[34px]">
+        <Lens kind="thick" />
         <header className="flex items-center justify-between gap-2 pl-6 pr-3 pt-3">
           <h2 id={id} className="text-xl font-bold tracking-tight">{title}</h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="press grid size-11 place-items-center rounded-full bg-fill text-sub">

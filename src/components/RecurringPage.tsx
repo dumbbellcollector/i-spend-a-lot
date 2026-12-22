@@ -46,7 +46,7 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-36 pt-4">
+    <div data-chunk className="mx-auto w-full max-w-xl space-y-6 px-4 pb-36 pt-4">
       {group('income', '반복 수입')}
       {group('expense', '반복 지출')}
       {!items.length && <p className="py-10 text-center text-sub">월급, 카드값, 월세처럼 매달 오가는 돈을 넣어 두면<br />달력에 자동으로 들어가요</p>}

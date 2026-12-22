@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addWeeks, endOfWeek, parseISO, startOfWeek } from 'date-fns';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addMonths, endOfMonth, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import { CalendarDays, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
 import * as L from './lib/ledger';
@@ -12,6 +12,7 @@ import { EntrySheet, type Editing } from './components/EntrySheet';
 import { RecurringPage } from './components/RecurringPage';
 import { SettingsPage, type Theme } from './components/SettingsPage';
 import { TidySheet } from './components/TidySheet';
+import { Lens } from './glass/Lens';
 import { Button, Sheet } from './components/ui';
 
 type Tab = 'calendar' | 'recurring' | 'settings';
@@ -118,12 +119,13 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [tidyOpen, setTidyOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; before: Ledger; after: Ledger } | null>(null);
-  const [range, setRange] = useState({ from: 0, to: 26 });
+  const [range, setRange] = useState({ from: 0, to: 5 });
   const calendar = useRef<CalendarHandle>(null);
 
   const days = useMemo(() => {
-    const week = startOfWeek(parseISO(today));
-    return L.computeDays(ledger, L.dayKey(addWeeks(week, range.from)), L.dayKey(endOfWeek(addWeeks(week, range.to))));
+    const now = parseISO(today);
+    const from = range.from < 0 ? startOfMonth(addMonths(now, range.from)) : startOfWeek(now);
+    return L.computeDays(ledger, L.dayKey(from), L.dayKey(endOfMonth(addMonths(now, range.to))));
   }, [ledger, range, today]);
   const selectedDay = useMemo(() => days.get(selected) ?? L.computeDays(ledger, selected, selected).get(selected)!, [days, ledger, selected]);
   const todayInfo = days.get(today)!;
@@ -179,7 +181,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const goToday = () => {
     closePast();
     setSelected(today);
-    setTimeout(() => calendar.current?.goTo(today));
+    setTimeout(() => calendar.current?.goToday());
   };
 
   const taps = useRef<number[]>([]);
@@ -202,20 +204,24 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       onAdd={() => setEditing({ mode: 'new', date: selected })}
     />
   );
+  const daySheet = !wide && tab === 'calendar' && dayOpen;
   const toastView = toast && (
-    <div role="status" className="glass-thick pointer-events-auto flex min-h-12 items-center gap-1 rounded-full pl-5 pr-2 text-[15px]">
+    <div role="status" className="glass-thick pointer-events-auto relative isolate flex min-h-12 items-center gap-1 rounded-full pl-5 pr-2 text-[15px]">
+      {!daySheet && <Lens kind="thick" />}
       <span className="max-w-52 truncate">{toast.message}</span>
       <button type="button" onClick={undo} className="min-h-11 px-3 font-semibold text-accent">{t('되돌리기')}</button>
     </div>
   );
-  const daySheet = !wide && tab === 'calendar' && dayOpen;
 
   return (
     <div className="relative flex h-dvh flex-col lg:flex-row lg:gap-3 lg:p-3">
-      <nav aria-label="주 메뉴" className="glass absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 z-20 grid w-64 grid-cols-3 rounded-full p-1 lg:static lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
+      <nav aria-label="주 메뉴" className="glass isolate absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 z-20 grid w-64 grid-cols-3 rounded-full p-1 lg:relative lg:bottom-auto lg:left-auto lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
+        <Lens />
+        <span data-pill aria-hidden style={{ '--i': TABS.findIndex((x) => x.id === tab) } as CSSProperties}
+          className="tab-pill absolute left-1 top-1 -z-10 h-13 w-[calc((100%-0.5rem)/3)] rounded-full lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-current={tab === id ? 'page' : undefined}
-            className={`press flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'bg-fill font-semibold text-accent' : 'text-ink'}`}>
+            className={`press on-glass flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
             <Icon className="size-6" aria-hidden />{t(label)}
           </button>
         ))}
@@ -227,13 +233,14 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
             <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
               showBalance={showBalance} onTitleTap={tapTitle} onToday={goToday} />
             <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: selected < today ? today : selected })}
-              className="glass press absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-4 z-20 grid size-15 place-items-center rounded-full text-accent lg:hidden">
+              className="glass press isolate absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-4 z-20 grid size-15 place-items-center rounded-full text-accent lg:hidden">
+              <Lens />
               <Plus className="size-7" aria-hidden />
             </button>
           </>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <h1 className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
+          <div key={tab} data-glass-source className="min-h-0 flex-1 overflow-y-auto">
+            <h1 data-chunk className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
             {tab === 'recurring' ? (
               <RecurringPage ledger={ledger} today={today}
                 onAdd={() => setEditing({ mode: 'new', date: today, repeat: true })}
