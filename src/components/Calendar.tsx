@@ -6,7 +6,9 @@ import { Lens } from '../glass/Lens';
 import { compact, dateLabel, useText } from '../lib/text';
 
 export interface CalendarHandle {
-  goToday(): void;
+  goToday: () => void;
+  /** 오늘이 맨 위에 있거나, 거기로 돌아가는 중인지 */
+  atToday: () => boolean;
 }
 /** 이번 달을 0으로 본 표시 범위. from이 0이면 이번 달은 이번 주부터 보인다. */
 export interface MonthRange {
@@ -69,11 +71,24 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
     oldHeight.current = null;
   }, [range.from]);
 
-  useImperativeHandle(ref, () => ({ goToday: () => scroller.current!.scrollTo({ top: 0, behavior: 'smooth' }) }));
+  const returning = useRef(false);
+  const nearTop = () => scroller.current!.scrollTop < 24;
+  useImperativeHandle(ref, () => ({
+    goToday: () => {
+      returning.current = !nearTop();
+      scroller.current!.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    atToday: () => returning.current || nearTop(),
+  }));
+  const onScroll = () => {
+    if (nearTop()) returning.current = false;
+    updateMonth();
+  };
+  const interrupt = () => { returning.current = false; };
 
   const monthDate = parseISO(`${month}-01`);
   return (
-    <div ref={scroller} data-glass-source onScroll={updateMonth} className="relative min-h-0 flex-1 overflow-y-auto bg-page overscroll-contain" style={{ overflowAnchor: 'none' }}>
+    <div ref={scroller} data-glass-source onScroll={onScroll} onPointerDown={interrupt} onWheel={interrupt} className="relative min-h-0 flex-1 overflow-y-auto bg-page overscroll-contain" style={{ overflowAnchor: 'none' }}>
         <header ref={header} data-chunk className="edge-fade sticky top-0 z-10 pt-[env(safe-area-inset-top)]">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-2 lg:pt-4">
             <h1 onClick={onTitleTap} className="order-2 select-none whitespace-nowrap text-[25px] font-bold leading-tight tracking-tight">

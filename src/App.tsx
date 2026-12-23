@@ -179,13 +179,10 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [range.from, closePast]);
-  const lastTodayTap = useRef(0);
-  // 한 번 누르면 바로 오늘로 가고, 이어서 한 번 더 누르면 잔고 고치기가 열린다
+  const onToday = tab === 'calendar' && selected === today && range.from === 0;
+  // 다른 곳을 보고 있으면 오늘로 돌아가고, 이미 오늘이면 잔고 고치기를 연다
   const tapToday = () => {
-    const now = Date.now();
-    const double = now - lastTodayTap.current < 400;
-    lastTodayTap.current = double ? 0 : now;
-    if (double) setTidyOpen('balance');
+    if (onToday && calendar.current?.atToday()) setTidyOpen('balance');
     else goToday();
   };
   const goToday = () => {
@@ -227,7 +224,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   return (
     <div className="relative flex h-dvh flex-col lg:flex-row lg:gap-3 lg:p-3">
       {/* 폰의 아래쪽 막대. 크기와 배치는 애플 캘린더를 따른다: 오늘 · 메뉴 · 추가 */}
-      <button type="button" aria-label={`오늘로 가기, ${dateLabel(today)}. 두 번 누르면 잔고 고치기`} onClick={tapToday}
+      <button type="button" aria-label={`오늘로 가기, ${dateLabel(today)}. 오늘에서 다시 누르면 잔고 고치기`} onClick={tapToday}
         className="glass press bottom-bar isolate absolute left-6 z-20 flex size-12 flex-col items-center justify-center rounded-full lg:hidden">
         <Lens />
         <span className="text-[10px] font-medium leading-3">{format(parseISO(today), 'EEEEE', { locale: ko })}</span>
