@@ -27,8 +27,8 @@ new MutationObserver(clear).observe(document.documentElement, { attributes: true
 document.fonts?.addEventListener?.('loadingdone', clear);
 
 export function currentSource() {
-  if (source?.isConnected) return source;
-  source = document.querySelector<HTMLElement>('[data-glass-source]');
+  if (source?.isConnected && !source.closest('[data-leaving]')) return source;
+  source = document.querySelector<HTMLElement>('[data-screen]:not([data-leaving]) [data-glass-source]');
   observer.disconnect();
   if (source) observer.observe(source, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-checked'] });
   version++;
@@ -107,13 +107,29 @@ function chunkImage(el: Element, r: DOMRect): HTMLCanvasElement {
   return canvas;
 }
 
+/** 화면이 바뀌는 동안에는 이전 화면과 새 화면이 겹쳐 있다. 밑에 있는 것부터 돌려준다. */
+const screens = () => [...document.querySelectorAll('[data-screen]')];
+export const screenState = () => screens().map((el) => (el.getAnimations().length ? `${getComputedStyle(el).opacity}/${el.getBoundingClientRect().left}` : '')).join();
+
 /** 화면의 (left, top)부터 ctx 크기만큼을 그린다. 단위는 CSS px. */
 export function paintPage(ctx: CanvasRenderingContext2D, left: number, top: number, width: number, height: number) {
-  const page = currentSource();
-  const own = page ? getComputedStyle(page).backgroundColor : '';
-  ctx.fillStyle = own && own !== 'rgba(0, 0, 0, 0)' ? own : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  currentSource();
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
-  if (!page) return;
+  for (const screen of screens()) {
+    const page = screen.querySelector('[data-glass-source]');
+    if (page) paintScreen(ctx, page, Number(getComputedStyle(screen).opacity), bg, left, top, width, height);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function paintScreen(ctx: CanvasRenderingContext2D, page: Element, alpha: number, bg: string, left: number, top: number, width: number, height: number) {
+  const own = getComputedStyle(page).backgroundColor;
+  const box = page.getBoundingClientRect();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = own !== 'rgba(0, 0, 0, 0)' ? own : bg;
+  ctx.fillRect(box.left - left, box.top - top, box.width, box.height);
   let header: [Element, DOMRect] | null = null;
   for (const el of page.querySelectorAll('[data-chunk]')) {
     const r = el.getBoundingClientRect();
@@ -124,9 +140,9 @@ export function paintPage(ctx: CanvasRenderingContext2D, left: number, top: numb
   if (header) {
     // 고정된 머리글 뒤로 지나가는 내용은 화면에서도 이만큼 옅어진다
     const [el, r] = header;
-    ctx.globalAlpha = 0.62;
+    ctx.globalAlpha = alpha * 0.62;
     ctx.fillRect(r.left - left, r.top - top, r.width, r.height);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = alpha;
     ctx.drawImage(chunkImage(el, r), r.left - left, r.top - top, r.width, r.height);
   }
 }

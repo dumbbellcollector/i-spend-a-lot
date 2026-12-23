@@ -30,7 +30,7 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
         <ul className="divide-y divide-line rounded-[26px] bg-card px-4">
           {list.map(({ rule, next }) => (
             <li key={rule.id}>
-              <button type="button" onClick={() => onEdit(rule, next)} className="flex min-h-16 w-full items-center gap-2 rounded-lg text-left">
+              <button type="button" onClick={() => onEdit(rule, next)} className="tap flex min-h-16 w-full items-center gap-2 rounded-lg text-left">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{rule.memo || t(type === 'income' ? '수입' : '지출')}</span>
                   <span className="text-[13px] text-sub">{frequencyLabel(rule)} · 다음 {shortDate(next)}{rule.endDate && ` · ${shortDate(rule.endDate)}까지`}</span>

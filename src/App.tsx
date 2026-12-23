@@ -1,10 +1,11 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { CalendarDays, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
 import * as L from './lib/ledger';
 import { addBackup, loadLedger, saveLedger, wipeLocal } from './lib/storage';
+import { Presence, Screens, SPRINGS, reducedMotion, usePresence } from './lib/motion';
 import { ComradeContext, dateLabel, useText } from './lib/text';
 import { useCloud } from './lib/useCloud';
 import { Calendar, type CalendarHandle } from './components/Calendar';
@@ -89,6 +90,19 @@ function useIsWide() {
   return wide;
 }
 
+function Toast({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { closing, done } = usePresence();
+  useLayoutEffect(() => {
+    if (reducedMotion()) return closing ? done() : undefined;
+    const hidden = { opacity: 0, transform: 'translateY(24px) scale(0.85)' };
+    const shown = { opacity: 1, transform: 'none' };
+    if (!closing) return void ref.current!.animate([hidden, shown], SPRINGS.snappy);
+    ref.current!.animate([shown, hidden], { duration: 220, easing: 'ease-in', fill: 'forwards' }).onfinish = done;
+  }, [closing, done]);
+  return <div ref={ref} inert={closing}>{children}</div>;
+}
+
 export default function App() {
   const [comrade, setComrade] = useState(false);
   return (
@@ -121,7 +135,18 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const [tidyOpen, setTidyOpen] = useState<'tidy' | 'balance' | null>(null);
   const [toast, setToast] = useState<{ message: string; before: Ledger; after: Ledger } | null>(null);
   const [range, setRange] = useState({ from: 0, to: 5 });
-  const calendar = useRef<CalendarHandle>(null);
+  // 떠나는 달력과 새 달력이 잠깐 함께 있을 수 있어, 나중에 붙은 것을 쓴다
+  const calendar = useRef<CalendarHandle | null>(null);
+  const calendarRef = useCallback((c: CalendarHandle | null) => { if (c) calendar.current = c; }, []);
+  const tabIndex = TABS.findIndex((x) => x.id === tab);
+  const pill = useRef<HTMLSpanElement>(null);
+  const lastTab = useRef(tabIndex);
+  useEffect(() => {
+    if (lastTab.current === tabIndex) return;
+    lastTab.current = tabIndex;
+    // 폰에서는 유리 방울이 새 탭으로 옮겨 가며 맺혔다가 스며든다
+    if (!wide && !reducedMotion()) pill.current!.animate([{ scale: 0.5 }, { scale: 1, offset: 0.3 }, { scale: 1, offset: 0.55 }, { scale: 0 }], { duration: 620, easing: 'ease-in-out' });
+  }, [tabIndex, wide]);
 
   const days = useMemo(() => {
     const now = parseISO(today);
@@ -179,17 +204,17 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [range.from, closePast]);
-  const onToday = tab === 'calendar' && selected === today && range.from === 0;
   // 다른 곳을 보고 있으면 오늘로 돌아가고, 이미 오늘이면 잔고 고치기를 연다
   const tapToday = () => {
-    if (onToday && calendar.current?.atToday()) setTidyOpen('balance');
+    if (tab === 'calendar' && selected === today && calendar.current?.atToday()) setTidyOpen('balance');
     else goToday();
   };
   const goToday = () => {
-    setTab('calendar');
-    closePast();
+    setDayOpen(false);
     setSelected(today);
-    setTimeout(() => calendar.current?.goToday());
+    // 지난 날짜가 열려 있으면 달력이 오늘까지 미끄러져 온 뒤에 닫는다
+    if (tab === 'calendar') calendar.current?.goToday();
+    else setTab('calendar');
   };
 
   const taps = useRef<number[]>([]);
@@ -225,34 +250,34 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     <div className="relative flex h-dvh flex-col lg:flex-row lg:gap-3 lg:p-3">
       {/* 폰의 아래쪽 막대. 크기와 배치는 애플 캘린더를 따른다: 오늘 · 메뉴 · 추가 */}
       <button type="button" aria-label={`오늘로 가기, ${dateLabel(today)}. 오늘에서 다시 누르면 잔고 고치기`} onClick={tapToday}
-        className="glass press bottom-bar isolate absolute left-6 z-20 flex size-12 flex-col items-center justify-center rounded-full lg:hidden">
+        className="glass press-glass bottom-bar isolate absolute left-6 z-20 flex size-12 flex-col items-center justify-center rounded-full lg:hidden">
         <Lens />
         <span className="text-[10px] font-medium leading-3">{format(parseISO(today), 'EEEEE', { locale: ko })}</span>
         <span className="text-[18px] font-medium leading-5">{Number(today.slice(8))}</span>
       </button>
       <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: tab === 'calendar' && selected > today ? selected : today, repeat: tab === 'recurring' })}
-        className="glass press bottom-bar isolate absolute right-6 z-20 grid size-12 place-items-center rounded-full lg:hidden">
+        className="glass press-glass bottom-bar isolate absolute right-6 z-20 grid size-12 place-items-center rounded-full lg:hidden">
         <Lens />
         <Plus className="size-6" aria-hidden />
       </button>
       <nav aria-label="주 메뉴" className="glass bottom-bar isolate absolute inset-x-0 z-20 mx-auto grid w-42 grid-cols-3 rounded-full lg:p-1 lg:relative lg:inset-auto lg:mx-0 lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
         <Lens />
-        <span data-pill aria-hidden style={{ '--i': TABS.findIndex((x) => x.id === tab) } as CSSProperties}
-          className="tab-pill absolute left-1 top-1 -z-10 hidden h-18 w-[calc(100%-0.5rem)] rounded-3xl lg:block" />
+        <span ref={pill} data-pill aria-hidden style={{ '--i': tabIndex } as CSSProperties}
+          className="tab-pill absolute inset-y-0 left-0 -z-10 w-1/3 rounded-full lg:inset-y-auto lg:left-1 lg:top-1 lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-label={t(label)} aria-current={tab === id ? 'page' : undefined}
-            className={`press flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
+            className={`press-glass flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full transition-colors text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
             <Icon className="size-[22px] lg:size-6" strokeWidth={tab === id ? 2.4 : 2} aria-hidden /><span className="hidden lg:inline">{t(label)}</span>
           </button>
         ))}
       </nav>
 
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden lg:rounded-[28px]">
-        {tab === 'calendar' ? (
-          <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
-              showBalance={showBalance} onTitleTap={tapTitle} onToday={tapToday} />
+        <Screens index={tabIndex}>{tab === 'calendar' ? (
+          <Calendar ref={calendarRef} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
+              showBalance={showBalance} onTitleTap={tapTitle} onToday={tapToday} onClosePast={closePast} />
         ) : (
-          <div key={tab} data-glass-source className="min-h-0 flex-1 overflow-y-auto">
+          <div data-glass-source className="min-h-0 flex-1 overflow-y-auto">
             <h1 data-chunk className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
             {tab === 'recurring' ? (
               <RecurringPage ledger={ledger} today={today}
@@ -263,21 +288,23 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
                 onTidy={() => setTidyOpen('tidy')} onSignOut={signOut} onReplace={replace} />
             )}
           </div>
-        )}
-        {!daySheet && toast && <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4 lg:bottom-4">{toastView}</div>}
+        )}</Screens>
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4 lg:bottom-4">
+          <Presence>{!daySheet && toast && <Toast>{toastView}</Toast>}</Presence>
+        </div>
       </main>
 
       {wide && tab === 'calendar' && (
         <aside className="w-88 shrink-0 overflow-y-auto rounded-[28px] bg-card p-6" aria-label="선택한 날의 내역">
           <h2 className="mb-1 text-xl font-bold tracking-tight">{dateLabel(selected)}</h2>
-          {dayView}
+          <div key={selected} className="appear">{dayView}</div>
         </aside>
       )}
-      {daySheet && (
-        <Sheet title={dateLabel(selected)} onClose={() => setDayOpen(false)} footer={toastView ? <div className="mx-auto">{toastView}</div> : undefined}>{dayView}</Sheet>
-      )}
+      <Presence>{daySheet && (
+        <Sheet title={dateLabel(selected)} onClose={() => setDayOpen(false)} footer={toastView ? <div className="appear mx-auto">{toastView}</div> : undefined}>{dayView}</Sheet>
+      )}</Presence>
 
-      {tidyOpen && (
+      <Presence>{tidyOpen && (
         <TidySheet
           mode={tidyOpen} ledger={ledger} today={today} entries={todayInfo.entries} current={todayInfo.balance ?? 0} showBalance={showBalance}
           onClose={() => setTidyOpen(null)}
@@ -287,12 +314,12 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
             setTidyOpen(null);
           }}
         />
-      )}
-      {editing && (
+      )}</Presence>
+      <Presence>{editing && (
         <EntrySheet editing={editing} ledger={ledger} showBalance={showBalance} onClose={() => setEditing(null)}
           onSave={(next, message) => { commit(next, message); setEditing(null); }} />
-      )}
-      {cloud.conflict && (
+      )}</Presence>
+      <Presence>{cloud.conflict && (
         <Sheet title="어느 데이터를 쓸까요?" onClose={cloud.dismissConflict}>
           <p className="mb-4 text-[15px] text-sub">클라우드와 이 기기에 서로 다른 내역이 있어요. 고르지 않은 쪽도 설정의 ‘이전 상태로 되돌리기’에 남아요.</p>
           <div className="space-y-2 pb-4">
@@ -300,7 +327,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
             <Button className="w-full" onClick={() => cloud.resolveConflict('local')}>이 기기 데이터 쓰기</Button>
           </div>
         </Sheet>
-      )}
+      )}</Presence>
       {rain && (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
           {Array.from({ length: 40 }, (_, i) => (

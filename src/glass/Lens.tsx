@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { currentSource, paintPage, version } from './paint';
+import { currentSource, paintPage, screenState, version } from './paint';
 
 /*
  * 실제로 빛이 꺾이는 유리. 아이폰 사파리에서는 CSS만으로 굴절을 만들 수 없어 WebGL로 그린다.
@@ -94,12 +94,13 @@ void main() {
   o = vec4(clamp(c, 0.0, 1.0) * cover, cover);
 }`;
 
-interface Look { bezel: number; depth: number; blur: number; light: number[]; dark: number[] }
+/** scale: 뒤 화면을 옮겨 그리는 해상도. 흐린 유리는 낮아도 똑같이 보이고, 움직일 때 훨씬 가볍다. */
+interface Look { scale: number; bezel: number; depth: number; blur: number; light: number[]; dark: number[] }
 const LOOKS = {
   /** 탭바와 버튼: 뒤가 훤히 비친다 */
-  clear: { bezel: 20, depth: 38, blur: 0.7, light: [1, 1, 1, 0.12], dark: [0.2, 0.2, 0.22, 0.22] },
+  clear: { scale: 2, bezel: 20, depth: 38, blur: 0.7, light: [1, 1, 1, 0.12], dark: [0.2, 0.2, 0.22, 0.22] },
   /** 시트: 위에 글과 입력칸이 있어 더 흐리게 */
-  thick: { bezel: 28, depth: 36, blur: 4.6, light: [0.97, 0.97, 0.98, 0.42], dark: [0.13, 0.13, 0.14, 0.5] },
+  thick: { scale: 0.5, bezel: 28, depth: 36, blur: 2.6, light: [0.97, 0.97, 0.98, 0.42], dark: [0.13, 0.13, 0.14, 0.5] },
 } satisfies Record<string, Look>;
 
 function createRenderer(canvas: HTMLCanvasElement) {
@@ -150,15 +151,29 @@ function createRenderer(canvas: HTMLCanvasElement) {
 
 const PAD = 24;
 
+type Render = NonNullable<ReturnType<typeof createRenderer>>;
+interface Surface { canvas: HTMLCanvasElement; render: Render }
+/** 셰이더를 준비하느라 첫 장면이 끊기지 않도록, 다 쓴 유리는 버리지 않고 다음 시트가 다시 쓴다 */
+const spare: Surface[] = [];
+function createSurface(): Surface | null {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'block size-full rounded-[inherit]';
+  const render = createRenderer(canvas);
+  return render && { canvas, render };
+}
+
 /** .glass 요소의 첫 자식으로 넣으면 그 요소가 유리가 된다. WebGL을 못 쓰면 CSS 유리가 그대로 남는다. */
 export function Lens({ kind = 'clear' }: { kind?: keyof typeof LOOKS }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const canvas = ref.current!;
-    const host = canvas.parentElement!;
+    const slot = ref.current!;
+    const host = slot.parentElement!;
     if (matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
-    let render = createRenderer(canvas);
-    if (!render) return;
+    const surface = spare.pop() ?? createSurface();
+    if (!surface) return;
+    const { canvas } = surface;
+    let render: Render | null = surface.render;
+    slot.append(canvas);
     const src = document.createElement('canvas');
     const ctx = src.getContext('2d')!;
     const pillEl = host.querySelector('[data-pill]');
@@ -174,19 +189,21 @@ export function Lens({ kind = 'clear' }: { kind?: keyof typeof LOOKS }) {
       if (!render || !w || !h) return;
       const dark = root.classList.contains('dark');
       const pr = pillEl?.getBoundingClientRect();
-      const key = [r.left, r.top, r.width, w, h, page?.scrollTop, page?.scrollHeight, version, dark, pr?.left, pr?.top, pr?.width].join();
+      const key = [r.left, r.top, r.width, w, h, page?.scrollTop, page?.scrollHeight, version, screenState(), dark, pr?.left, pr?.top, pr?.width].join();
       if (key === last) return;
       last = key;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const [cw, ch] = [Math.round(w * dpr), Math.round(h * dpr)];
       if (canvas.width !== cw || canvas.height !== ch) [canvas.width, canvas.height] = [cw, ch];
-      const scale = Math.min(dpr, 2);
+      const scale = Math.min(dpr, LOOKS[kind].scale);
+      // 커지거나 작아지는 중이면 화면에 보이는 크기만큼을 비춘다
+      const k = r.width / w || 1;
       const [sw, sh] = [Math.ceil((w + PAD * 2) * scale), Math.ceil((h + PAD * 2) * scale)];
       if (src.width !== sw || src.height !== sh) [src.width, src.height] = [sw, sh];
-      ctx.setTransform(sw / (w + PAD * 2), 0, 0, sh / (h + PAD * 2), 0, 0);
-      paintPage(ctx, r.left - PAD, r.top - PAD, w + PAD * 2, h + PAD * 2);
-      const pill = pr ? [pr.left - r.left + pr.width / 2 - w / 2, pr.top - r.top + pr.height / 2 - h / 2, pr.width / 2, pr.height / 2] : [0, 0, 0, 0];
+      ctx.setTransform(sw / (w + PAD * 2) / k, 0, 0, sh / (h + PAD * 2) / k, 0, 0);
+      paintPage(ctx, r.left - PAD * k, r.top - PAD * k, (w + PAD * 2) * k, (h + PAD * 2) * k);
+      const pill = pr ? [(pr.left - r.left + pr.width / 2) / k - w / 2, (pr.top - r.top + pr.height / 2) / k - h / 2, pr.width / 2 / k, pr.height / 2 / k] : [0, 0, 0, 0];
       render(src, w, h, dpr, PAD, parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0, LOOKS[kind], dark, pill);
       host.dataset.lens = '';
     };
@@ -201,7 +218,16 @@ export function Lens({ kind = 'clear' }: { kind?: keyof typeof LOOKS }) {
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
       delete host.dataset.lens;
+      canvas.remove();
+      if (render) spare.push({ canvas, render });
     };
   }, [kind]);
-  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full rounded-[inherit]" />;
+  return <span ref={ref} aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full rounded-[inherit]" />;
 }
+
+// 첫 시트도 끊기지 않게 한가할 때 하나를 미리 만들어 둔다
+setTimeout(() => {
+  if (matchMedia('(prefers-reduced-transparency: reduce)').matches || spare.length) return;
+  const surface = createSurface();
+  if (surface) spare.push(surface);
+}, 1500);

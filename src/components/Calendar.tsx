@@ -1,8 +1,9 @@
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type SyntheticEvent } from 'react';
 import { addMonths, endOfMonth, parseISO, startOfWeek } from 'date-fns';
 import type { Day, Entry, Ledger, TransactionType } from '../types';
 import { computeDays, dayKey, shift } from '../lib/ledger';
 import { Lens } from '../glass/Lens';
+import { scrollBehavior } from '../lib/motion';
 import { compact, dateLabel, useText } from '../lib/text';
 
 export interface CalendarHandle {
@@ -27,6 +28,7 @@ interface Props {
   showBalance: boolean;
   onTitleTap: () => void;
   onToday: () => void;
+  onClosePast: () => void;
   ref?: Ref<CalendarHandle>;
 }
 
@@ -35,13 +37,14 @@ const MAX_MONTHS_BACK = 24;
 const WEEK = [...'일월화수목금토'];
 
 /** 아래로 이어지는 달력. 애플 캘린더처럼 매달 1일은 새 줄에서 시작하고, 달 이름은 1일이 있는 칸 위에 놓인다. */
-export function Calendar({ ledger, days, today, selected, onSelect, range, onExtend, showBalance, onTitleTap, onToday, ref }: Props) {
+export function Calendar({ ledger, days, today, selected, onSelect, range, onExtend, showBalance, onTitleTap, onToday, onClosePast, ref }: Props) {
   const { t, monthTitle, comrade } = useText();
   const header = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const monthsEl = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
-  const oldHeight = useRef<number | null>(null);
+  /** 지난 달을 붙이거나 떼기 직전에 오늘 줄이 있던 높이 */
+  const kept = useRef<number | null>(null);
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const months = Array.from({ length: range.to - range.from + 1 }, (_, i) => dayKey(addMonths(parseISO(`${thisMonth}-01`), range.from + i)).slice(0, 7));
@@ -63,28 +66,49 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
     return () => io.disconnect();
   }, [range, onExtend]);
 
-  // 위에 지난 달을 붙여도 보고 있던 자리가 밀리지 않게 한다
+  const todayRow = () => monthsEl.current!.querySelector(`#day-${today}`)!.closest<HTMLElement>('[data-chunk]')!;
+  const keepPlace = () => { kept.current = todayRow().getBoundingClientRect().top; };
+  // 위에 지난 달을 붙이거나 떼도 보고 있던 자리가 밀리지 않게 한다
+  const lastFrom = useRef(range.from);
   useLayoutEffect(() => {
     const el = scroller.current!;
-    // 바로 위의 지난 주들이 조금 보이게 해서 열렸다는 것을 알 수 있게 한다
-    if (oldHeight.current !== null) el.scrollTop += el.scrollHeight - oldHeight.current - 200;
-    oldHeight.current = null;
+    if (kept.current !== null) {
+      el.scrollTop += todayRow().getBoundingClientRect().top - kept.current;
+      // 바로 위의 지난 주들이 미끄러져 내려와서 열렸다는 것을 알 수 있게 한다
+      if (range.from < lastFrom.current) el.scrollBy({ top: -200, behavior: scrollBehavior() });
+    }
+    kept.current = null;
+    lastFrom.current = range.from;
   }, [range.from]);
 
   const returning = useRef(false);
-  const nearTop = () => scroller.current!.scrollTop < 24;
+  const pastOpen = range.from < 0;
+  /** 지난 날짜를 닫으면 오늘 줄이 맨 위에 오게 되는 스크롤 위치 */
+  const todayTop = () => (pastOpen ? todayRow().offsetTop - monthsEl.current!.offsetTop : 0);
+  const arrive = () => {
+    returning.current = false;
+    if (!pastOpen) return;
+    keepPlace();
+    onClosePast();
+  };
   useImperativeHandle(ref, () => ({
     goToday: () => {
-      returning.current = !nearTop();
-      scroller.current!.scrollTo({ top: 0, behavior: 'smooth' });
+      const el = scroller.current;
+      if (!el) return;
+      const top = todayTop();
+      if (Math.abs(el.scrollTop - top) < 2) return arrive();
+      returning.current = true;
+      el.scrollTo({ top, behavior: scrollBehavior() });
     },
-    atToday: () => returning.current || nearTop(),
+    atToday: () => returning.current || (!pastOpen && !!scroller.current && scroller.current.scrollTop < 24),
   }));
   const onScroll = () => {
-    if (nearTop()) returning.current = false;
+    if (returning.current && Math.abs(scroller.current!.scrollTop - todayTop()) < 2) arrive();
     updateMonth();
   };
-  const interrupt = () => { returning.current = false; };
+  const interrupt = (e: SyntheticEvent) => {
+    if (!header.current!.contains(e.target as Node)) returning.current = false;
+  };
 
   const monthDate = parseISO(`${month}-01`);
   return (
@@ -92,10 +116,10 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
         <header ref={header} data-chunk className="edge-fade sticky top-0 z-10 pt-[env(safe-area-inset-top)]">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-2 lg:pt-4">
             <h1 onClick={onTitleTap} className="order-2 select-none whitespace-nowrap text-[25px] font-bold leading-tight tracking-tight">
-              {comrade ? monthTitle(monthDate) : <><span className="font-semibold text-faint opacity-60">{monthDate.getFullYear()}년</span> {monthDate.getMonth() + 1}월</>}
+              {comrade ? monthTitle(monthDate) : <><span className="font-semibold text-faint opacity-60">{monthDate.getFullYear()}년</span> <span key={month} className="appear inline-block">{monthDate.getMonth() + 1}월</span></>}
             </h1>
             <MonthTotal ledger={ledger} month={month} today={today} />
-            <button type="button" onClick={onToday} className="glass press relative isolate order-3 hidden min-h-11 justify-self-end lg:block rounded-full px-4 text-[15px] font-bold"><Lens />{t('오늘')}</button>
+            <button type="button" onClick={onToday} className="glass press-glass relative isolate order-3 hidden min-h-11 justify-self-end lg:block rounded-full px-4 text-[15px] font-bold"><Lens />{t('오늘')}</button>
           </div>
           <div className="grid grid-cols-7 border-b border-line pb-1 pt-2 text-center text-xs font-medium" aria-hidden>
             {WEEK.map((w, i) => <span key={w} className={i % 6 ? 'text-ink' : 'text-faint'}>{w}</span>)}
@@ -104,8 +128,8 @@ export function Calendar({ ledger, days, today, selected, onSelect, range, onExt
         {range.from > -MAX_MONTHS_BACK && (
           <button
             type="button"
-            onClick={() => { oldHeight.current = scroller.current!.scrollHeight; onExtend({ ...range, from: range.from - 1 }); }}
-            className="mx-auto mb-1 block min-h-9 px-4 text-[13px] font-medium text-accent"
+            onClick={() => { keepPlace(); onExtend({ ...range, from: range.from - 1 }); }}
+            className="press mx-auto mb-1 block min-h-9 px-4 text-[13px] font-medium text-accent"
           >
             {t('지난 날짜 보기')}
           </button>
@@ -204,7 +228,7 @@ const Week = memo(function Week({ start, month, days, today, selected, onSelect,
           <div key={day} className="flex min-w-0 border-t border-line">
           <button
             id={`day-${day}`} type="button" onClick={() => onSelect(day)} aria-label={label} aria-pressed={day === selected}
-            className={`flex min-h-16 w-full min-w-0 flex-col items-center px-px pb-1.5 pt-1 text-center lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
+            className={`press flex min-h-16 w-full min-w-0 flex-col items-center px-px pb-1.5 pt-1 text-center lg:min-h-21 lg:items-stretch lg:px-2 lg:pt-1 lg:text-left
               ${day === selected ? 'rounded-2xl bg-accent-soft' : negative ? 'bg-neg-soft' : ''} ${past ? 'text-faint' : ''}`}
           >
             <span className={`grid h-[22px] min-w-[22px] place-items-center self-center whitespace-nowrap text-[13px] lg:self-start ${day === today ? 'rounded-full bg-accent font-bold text-on-accent' : date.getDay() % 6 ? 'font-medium' : 'text-faint'}`}>

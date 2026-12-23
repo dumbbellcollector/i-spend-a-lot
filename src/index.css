@@ -55,11 +55,26 @@
   bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
   @variant lg { bottom: auto; }
 }
-/* 누르면 살짝 눌렸다가 튕겨 돌아온다 */
+/* 움직임의 길이와 곡선(--smooth, --snappy, --bouncy)은 src/lib/motion.tsx에서 온다 */
+/* 누르면 바로 눌리고, 떼면 튕겨 돌아온다 */
 @utility press {
-  transition: scale 0.45s linear(0, 0.45 12%, 0.95 26%, 1.08 38%, 1.02 55%, 0.99 70%, 1);
-  &:active { scale: 0.95; transition-duration: 0.1s; }
+  transition: scale var(--bouncy-t) var(--bouncy), background-color 0.25s, color 0.2s;
+  &:active:not(:disabled) { scale: 0.95; transition-duration: 0.12s; transition-timing-function: ease-out; }
 }
+/* 떠 있는 유리 버튼은 눌리는 대신 손끝으로 부풀어 오른다 */
+@utility press-glass {
+  transition: scale var(--bouncy-t) var(--bouncy);
+  &:active { scale: 1.12; transition-duration: 0.16s; transition-timing-function: ease-out; }
+}
+/* 목록 줄: 닿는 즉시 밝아지고 천천히 가라앉는다 */
+@utility tap {
+  transition: background-color 0.45s;
+  &:active { background-color: var(--fill); transition-duration: 0s; }
+}
+@utility glide { transition: translate var(--snappy-t) var(--snappy); }
+/* 내용이 바뀌었을 때 살짝 떠오르며 나타난다 */
+@utility appear { animation: appear var(--smooth-t) var(--smooth); }
+@keyframes appear { from { opacity: 0; translate: 0 6px; } }
 /* 스크롤되는 내용이 위쪽에서 부드럽게 사라지게 한다 */
 @utility edge-fade {
   &::before {
@@ -92,27 +107,32 @@
 dialog.sheet {
   position: fixed; inset: var(--vvt, 0px) 0 auto 0;
   width: 100%; max-width: none; height: var(--vvh, 100dvh); max-height: none;
-  margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden;
+  margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden; z-index: 40;
+  /* 키보드가 오르내릴 때 시트도 같이 미끄러진다 */
+  transition: height var(--smooth-t) var(--smooth), top var(--smooth-t) var(--smooth);
 }
 dialog.sheet[open] { display: flex; align-items: flex-end; justify-content: center; }
-dialog.sheet::backdrop { background: rgb(8 10 20 / 0.16); }
-dialog.sheet > div { animation: rise 0.5s linear(0, 0.38 12%, 0.88 28%, 1.02 42%, 1.015 60%, 1); }
-@keyframes rise { from { transform: translateY(60%) scale(0.97); } }
+dialog.sheet::backdrop { background: transparent; }
+.sheet-dim { position: fixed; inset: 0; background: rgb(8 10 20 / 0.16); }
 @media (min-width: 640px) { dialog.sheet[open] { align-items: center; } }
 
 @keyframes fall { from { transform: translateY(-15vh) rotate(0); } to { transform: translateY(115vh) rotate(540deg); } }
 .falling { position: absolute; top: 0; font-size: 2.5rem; animation: fall linear both; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root { --card: #ffffff; --glass: #ffffff; --glass-thick: #ffffff; }
   :root.dark { --card: #1c1c1e; --glass: #22252e; --glass-thick: #22252e; }
 }
-/* 고른 탭으로 미끄러져 가는 작은 렌즈 */
+/* 떠나는 화면은 관성 스크롤도 멈춘다 */
+[data-leaving] > * { overflow: hidden !important; }
+/* 고른 탭으로 미끄러져 가는 작은 렌즈. 폰에서는 옮겨 가는 동안에만 맺혔다 사라진다. */
 .tab-pill {
-  transform: translateY(calc(var(--i) * (100% + 0.25rem)));
-  transition: transform 0.55s linear(0, 0.4 14%, 0.9 28%, 1.04 42%, 1.01 62%, 1);
+  scale: 0;
+  translate: calc(var(--i) * 100%) 0;
+  transition: translate var(--snappy-t) var(--snappy);
+  @variant lg { scale: 1; translate: 0 calc(var(--i) * (100% + 0.25rem)); }
 }
 :not([data-lens]) > .tab-pill { background: var(--fill); }

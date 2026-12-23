@@ -16,7 +16,7 @@ export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
       <ul className="my-3 divide-y divide-line">
         {day.entries.map((e) => (
           <li key={e.id} className="flex items-center">
-            <button type="button" onClick={() => onEdit(e)} className={`flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-lg text-left ${e.isActive ? '' : 'opacity-50'}`}>
+            <button type="button" onClick={() => onEdit(e)} className={`tap flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-lg text-left ${e.isActive ? '' : 'opacity-50'}`}>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate ${e.isActive ? '' : 'line-through'} ${e.tidied ? 'italic text-faint' : ''}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
                 {(e.isRecurring || e.tidied) && (

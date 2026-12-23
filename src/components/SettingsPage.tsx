@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import type { Ledger } from '../types';
 import { emptyLedger } from '../lib/ledger';
 import { exportText, importText, loadBackups, type Backup } from '../lib/storage';
+import { Presence } from '../lib/motion';
 import { useText } from '../lib/text';
 import type { Cloud } from '../lib/useCloud';
 import { Button, inputClass, Segmented, Sheet, Switch } from './ui';
@@ -83,10 +84,10 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
         <button type="button" onClick={() => setOpen('wipe')} className="min-h-11 text-[15px] text-neg">{t('전체 삭제')}…</button>
       </Group>
 
-      {open === 'export' && <ExportSheet ledger={ledger} onClose={close} />}
-      {open === 'import' && <ImportSheet today={today} onClose={close} onImport={(l) => { close(); onReplace(l, '불러오기 전', '데이터를 불러왔어요'); }} />}
-      {open === 'backups' && <BackupsSheet onClose={close} onRestore={(b) => { close(); onReplace(b.ledger, '되돌리기 전', '이전 상태로 되돌렸어요'); }} />}
-      {open === 'wipe' && <WipeSheet onClose={close} onWipe={() => { close(); onReplace(emptyLedger(today), '전체 삭제 전', '모두 삭제했어요'); }} />}
+      <Presence>{open === 'export' && <ExportSheet ledger={ledger} onClose={close} />}</Presence>
+      <Presence>{open === 'import' && <ImportSheet today={today} onClose={close} onImport={(l) => { close(); onReplace(l, '불러오기 전', '데이터를 불러왔어요'); }} />}</Presence>
+      <Presence>{open === 'backups' && <BackupsSheet onClose={close} onRestore={(b) => { close(); onReplace(b.ledger, '되돌리기 전', '이전 상태로 되돌렸어요'); }} />}</Presence>
+      <Presence>{open === 'wipe' && <WipeSheet onClose={close} onWipe={() => { close(); onReplace(emptyLedger(today), '전체 삭제 전', '모두 삭제했어요'); }} />}</Presence>
     </div>
   );
 }
