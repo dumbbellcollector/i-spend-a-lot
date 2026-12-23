@@ -118,7 +118,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const [selected, setSelected] = useState(today);
   const [dayOpen, setDayOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [tidyOpen, setTidyOpen] = useState(false);
+  const [tidyOpen, setTidyOpen] = useState<'tidy' | 'balance' | null>(null);
   const [toast, setToast] = useState<{ message: string; before: Ledger; after: Ledger } | null>(null);
   const [range, setRange] = useState({ from: 0, to: 5 });
   const calendar = useRef<CalendarHandle>(null);
@@ -179,6 +179,15 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [range.from, closePast]);
+  const lastTodayTap = useRef(0);
+  // 한 번 누르면 바로 오늘로 가고, 이어서 한 번 더 누르면 잔고 고치기가 열린다
+  const tapToday = () => {
+    const now = Date.now();
+    const double = now - lastTodayTap.current < 400;
+    lastTodayTap.current = double ? 0 : now;
+    if (double) setTidyOpen('balance');
+    else goToday();
+  };
   const goToday = () => {
     setTab('calendar');
     closePast();
@@ -218,7 +227,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   return (
     <div className="relative flex h-dvh flex-col lg:flex-row lg:gap-3 lg:p-3">
       {/* 폰의 아래쪽 막대. 크기와 배치는 애플 캘린더를 따른다: 오늘 · 메뉴 · 추가 */}
-      <button type="button" aria-label={`오늘로 가기, ${dateLabel(today)}`} onClick={goToday}
+      <button type="button" aria-label={`오늘로 가기, ${dateLabel(today)}. 두 번 누르면 잔고 고치기`} onClick={tapToday}
         className="glass press bottom-bar isolate absolute left-6 z-20 flex size-12 flex-col items-center justify-center rounded-full lg:hidden">
         <Lens />
         <span className="text-[10px] font-medium leading-3">{format(parseISO(today), 'EEEEE', { locale: ko })}</span>
@@ -244,7 +253,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden lg:rounded-[28px]">
         {tab === 'calendar' ? (
           <Calendar ref={calendar} ledger={ledger} days={days} today={today} selected={selected} onSelect={select} range={range} onExtend={setRange}
-              showBalance={showBalance} onTitleTap={tapTitle} onToday={goToday} />
+              showBalance={showBalance} onTitleTap={tapTitle} onToday={tapToday} />
         ) : (
           <div key={tab} data-glass-source className="min-h-0 flex-1 overflow-y-auto">
             <h1 data-chunk className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
@@ -254,7 +263,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
                 onEdit={(rule, from) => setEditing({ mode: 'rule', rule, from })} />
             ) : (
               <SettingsPage ledger={ledger} today={today} cloud={cloud} theme={theme} onTheme={setTheme} showBalance={showBalance} onToggleBalance={toggleBalance}
-                onTidy={() => setTidyOpen(true)} onSignOut={signOut} onReplace={replace} />
+                onTidy={() => setTidyOpen('tidy')} onSignOut={signOut} onReplace={replace} />
             )}
           </div>
         )}
@@ -273,9 +282,13 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
 
       {tidyOpen && (
         <TidySheet
-          ledger={ledger} today={today} entries={todayInfo.entries} current={todayInfo.balance ?? 0} showBalance={showBalance}
-          onClose={() => setTidyOpen(false)}
-          onSave={(next) => { replace(next, '지난 내역 정리 전', '지난 내역을 정리했어요'); setTidyOpen(false); }}
+          mode={tidyOpen} ledger={ledger} today={today} entries={todayInfo.entries} current={todayInfo.balance ?? 0} showBalance={showBalance}
+          onClose={() => setTidyOpen(null)}
+          onSave={(next) => {
+            if (tidyOpen === 'tidy') replace(next, '지난 내역 정리 전', '지난 내역을 정리했어요');
+            else replace(next, '잔고 고치기 전', '잔고를 고쳤어요');
+            setTidyOpen(null);
+          }}
         />
       )}
       {editing && (

@@ -236,6 +236,12 @@ export const tidy = (l: Ledger, today: string, balance: number, settled: string[
   anchor: { date: today, balance, settled, clearedThrough: l.anchor.clearedThrough, tidiedThrough: today },
 });
 
+/** 지금 잔고만 바꾼다. 지난 내역은 정리하지 않으므로 흐려지지 않는다. settled의 뜻은 tidy와 같다. */
+export const setBalance = (l: Ledger, today: string, balance: number, settled: string[]): Ledger => ({
+  ...l,
+  anchor: { ...l.anchor, date: today, balance, settled },
+});
+
 // ---------- 예전 버전과의 호환 ----------
 
 /** 예전 앱이 오늘까지 더하던 금액. 예전 앱은 "기초 자산"에 이 값을 더해 오늘 잔고를 보여줬다. */

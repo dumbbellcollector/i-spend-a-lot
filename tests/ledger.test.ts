@@ -187,3 +187,16 @@ test('보기만 해서는 클라우드에 쓰지 않는다', async () => {
   const d = device(L.emptyLedger(T)); await go(c, d); await go(c, d);
   assert.equal(c.raw(), before);
 });
+
+test('잔고만 고치면 내역은 정리되지 않고 앞으로의 잔고만 바뀐다', () => {
+  const add = (date: string, memo: string) => ({ id: memo, date, type: 'expense' as const, amount: 10_000, memo, isActive: true });
+  const l = { ...base(), transactions: [add('2026-12-21', '어제'), add(T, '나간 것'), add(T, '아직')] };
+  const n = L.setBalance(l, T, 500_000, ['나간 것']);
+  assert.equal(bal(n, T), 490_000);
+  assert.equal(bal(n, '2026-12-25'), 3_690_000);
+  for (const [day, memo] of [['2026-12-21', '어제'], [T, '나간 것'], [T, '아직']]) assert.equal(entry(n, day, memo).tidied, false);
+  assert.deepEqual([n.transactions, n.rules], [l.transactions, l.rules]);
+  // 전에 정리해 둔 기록은 정리된 채로 남는다
+  const later = L.setBalance(L.tidy(l, T, 0, []), '2026-12-23', 7, []);
+  assert.equal(entry(later, '2026-12-21', '어제').tidied, true);
+});
