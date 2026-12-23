@@ -144,8 +144,8 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   useEffect(() => {
     if (lastTab.current === tabIndex) return;
     lastTab.current = tabIndex;
-    // 폰에서는 유리 방울이 새 탭으로 옮겨 가며 맺혔다가 스며든다
-    if (!wide && !reducedMotion()) pill.current!.animate([{ scale: 0.5 }, { scale: 1, offset: 0.3 }, { scale: 1, offset: 0.55 }, { scale: 0 }], { duration: 620, easing: 'ease-in-out' });
+    // 폰에서는 유리 방울이 옮겨 가는 동안 살짝 늘어났다가 돌아온다
+    if (!wide && !reducedMotion()) pill.current!.animate([{ scale: 1 }, { scale: '1.25 1.08', offset: 0.35 }, { scale: 1 }], { duration: 420, easing: 'ease-in-out' });
   }, [tabIndex, wide]);
 
   const days = useMemo(() => {
@@ -263,7 +263,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       <nav aria-label="주 메뉴" className="glass bottom-bar isolate absolute inset-x-0 z-20 mx-auto grid w-42 grid-cols-3 rounded-full lg:p-1 lg:relative lg:inset-auto lg:mx-0 lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
         <Lens />
         <span ref={pill} data-pill aria-hidden style={{ '--i': tabIndex } as CSSProperties}
-          className="tab-pill absolute inset-y-0 left-0 -z-10 w-1/3 rounded-full lg:inset-y-auto lg:left-1 lg:top-1 lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
+          className="tab-pill absolute inset-y-1 left-1 -z-10 w-[calc(100%/3-0.5rem)] rounded-full lg:inset-y-auto lg:left-1 lg:top-1 lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-label={t(label)} aria-current={tab === id ? 'page' : undefined}
             className={`press-glass flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full transition-colors text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>

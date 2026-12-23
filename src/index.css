@@ -128,11 +128,10 @@ dialog.sheet::backdrop { background: transparent; }
 }
 /* 떠나는 화면은 관성 스크롤도 멈춘다 */
 [data-leaving] > * { overflow: hidden !important; }
-/* 고른 탭으로 미끄러져 가는 작은 렌즈. 폰에서는 옮겨 가는 동안에만 맺혔다 사라진다. */
+/* 고른 탭으로 미끄러져 가는 작은 렌즈. */
 .tab-pill {
-  scale: 0;
-  translate: calc(var(--i) * 100%) 0;
+  translate: calc(var(--i) * (100% + 0.5rem)) 0;
   transition: translate var(--snappy-t) var(--snappy);
-  @variant lg { scale: 1; translate: 0 calc(var(--i) * (100% + 0.25rem)); }
+  @variant lg { translate: 0 calc(var(--i) * (100% + 0.25rem)); }
 }
 :not([data-lens]) > .tab-pill { background: var(--fill); }
