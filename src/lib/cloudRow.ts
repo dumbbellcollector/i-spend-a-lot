@@ -1,5 +1,6 @@
 import CryptoJS from 'crypto-js';
-import type { Anchor, Ledger, RecurringException, RecurringTransaction, Transaction } from '../types';
+import pako from 'pako';
+import type { Anchor, CardBook, Ledger, RecurringException, RecurringTransaction, Transaction } from '../types';
 import { balanceOn, fromLegacy, legacyNet, normalizeTransactions } from './ledger';
 
 /**
@@ -19,8 +20,17 @@ export interface CloudRow {
   transactions_enc: string;
   recurring_transactions_enc: string;
   recurring_exceptions_enc: string;
+  /** 카드 탭의 내용 전체. 건수가 많아 한 덩어리로 압축한다. 예전 앱은 이 칸을 건드리지 않는다 */
+  cards_enc?: string | null;
   updated_at: string;
 }
+
+const squeeze = (book: CardBook) => {
+  let binary = '';
+  for (const b of pako.deflate(JSON.stringify(book))) binary += String.fromCharCode(b);
+  return btoa(binary);
+};
+const unsqueeze = (s: string): CardBook => JSON.parse(pako.inflate(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), { to: 'string' }));
 
 const keyFor = (userId: string) => CryptoJS.SHA256(userId + SALT).toString();
 
@@ -66,6 +76,7 @@ export function encodeRow(userId: string, l: Ledger, today: string): CloudRow {
     recurring_exceptions_enc: JSON.stringify(
       [...l.exceptions, meta].map((e) => ({ recurringId: enc(e.recurringId), date: enc(e.date), isActive: e.isActive, isDeleted: e.isDeleted })),
     ),
+    cards_enc: l.book ? enc(squeeze(l.book)) : null,
     updated_at: new Date().toISOString(),
   };
 }
@@ -90,8 +101,10 @@ export function decodeRow(row: CloudRow, today: string): Ledger {
   const metaRow = all.find((e) => e.recurringId.startsWith(META));
   const meta = metaRow && (JSON.parse(metaRow.recurringId.slice(META.length)) as Anchor & { legacy: number });
 
+  const cards = row.cards_enc ? { book: unsqueeze(dec(row.cards_enc)) } : {};
+
   // 기준점이 없거나, 예전 앱에서 기초 자산을 바꿨으면 예전 방식의 값을 믿는다
-  if (!meta || meta.legacy !== initial) return fromLegacy(initial, { transactions, rules, exceptions }, today);
+  if (!meta || meta.legacy !== initial) return fromLegacy(initial, { transactions, rules, exceptions, ...cards }, today);
   const { legacy: _, ...anchor } = meta;
-  return { anchor, transactions: normalizeTransactions(transactions), rules, exceptions };
+  return { anchor, transactions: normalizeTransactions(transactions), rules, exceptions, ...cards };
 }

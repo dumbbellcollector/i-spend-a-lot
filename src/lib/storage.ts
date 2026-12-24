@@ -6,6 +6,8 @@ import { parseLegacyJson, parseLegacyText, type LegacyData } from './legacyImpor
 const LEDGER = 'bc_ledger';
 const BACKUPS = 'bc_backups';
 const BASE = 'bc_sync_base';
+/** 이 기기가 서버에 등록한 카드 열쇠 */
+export const CARD_KEY = 'bc_card_key';
 const OLD = ['initialBalance', 'transactions', 'recurringTransactions', 'recurringExceptions', 'months'].map((k) => `cashFlow_${k}`);
 const MAX_BACKUPS = 10;
 
@@ -44,7 +46,7 @@ export const saveBase = (userId: string, ledger: Ledger) => localStorage.setItem
 export const wasSyncedByOldApp = (userId: string) => localStorage.getItem(`cashFlow_synced_${userId}`) === 'true';
 
 export function wipeLocal(userId?: string) {
-  [LEDGER, BACKUPS, BASE, ...OLD].forEach((k) => localStorage.removeItem(k));
+  [LEDGER, BACKUPS, BASE, CARD_KEY, ...OLD].forEach((k) => localStorage.removeItem(k));
   if (userId) localStorage.removeItem(`cashFlow_synced_${userId}`);
 }
 

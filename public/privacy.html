@@ -35,6 +35,8 @@
     <dd>Google에서 이메일 주소, 이름, 프로필 사진 주소, 계정 식별 번호를 받습니다. 본인을 확인하고 기기 사이에 내역을 맞추는 데 씁니다. Google 비밀번호는 받지 않습니다.</dd>
     <dt>로그인한 뒤 입력한 내역</dt>
     <dd>날짜, 금액, 내용, 반복 설정, 잔고를 저장합니다. 여러 기기에서 같은 내역을 보여주는 데 씁니다. 은행이나 카드 계정에는 연결하지 않습니다.</dd>
+    <dt>카드 알림 자동 입력을 켰을 때 (선택)</dt>
+    <dd>이용자가 직접 만든 아이폰 단축어가 카드 앱 알림의 글을 보냅니다. 쓴 곳, 금액, 시각, 할부 개월을 읽어 카드값을 계산하는 데 씁니다. 받는 즉시 이름과 카드번호를 지우고 저장하며, 결제로 보이지 않는 알림은 저장하지 않고 받은 시각만 남깁니다. 카드 앱의 알림 형식이 바뀌면 지우지 못하는 부분이 생길 수 있습니다. 해외 결제는 환율을 알아보려고 환율 서비스(Frankfurter)에 통화 이름만 보냅니다.</dd>
     <dt>자동으로 생기는 접속 기록</dt>
     <dd>아래 업체의 서버에 IP 주소, 접속 시각, 브라우저 종류가 남을 수 있습니다. 장애 대응과 보안에 씁니다.</dd>
   </dl>
@@ -42,6 +44,7 @@
   <h2>2. 얼마나 보관하나요</h2>
   <ul>
     <li>계정과 클라우드의 내역은 탈퇴할 때까지 보관하고, 탈퇴하면 바로 데이터베이스에서 지웁니다.</li>
+    <li>카드 알림의 원래 글은 앱이 내역으로 옮기면 지웁니다. 읽지 못한 알림만 이용자가 지울 때까지 카드 탭에 남습니다.</li>
     <li>기기에 저장된 내역은 로그아웃하거나 탈퇴할 때, 또는 브라우저 데이터를 지울 때 그 기기에서 지워집니다.</li>
     <li>접속 기록은 아래 업체가 정한 기간이 지나면 지워집니다.</li>
   </ul>
@@ -52,11 +55,11 @@
     <dt>Supabase</dt>
     <dd>로그인 처리, 계정 정보와 내역 저장 · <a href="https://supabase.com/privacy">개인정보 안내</a></dd>
     <dt>Vercel</dt>
-    <dd>웹사이트 제공 · <a href="https://vercel.com/legal/privacy-policy">개인정보 안내</a></dd>
+    <dd>웹사이트 제공, 카드 알림 받기 · <a href="https://vercel.com/legal/privacy-policy">개인정보 안내</a></dd>
     <dt>Google</dt>
     <dd>Google 계정으로 본인 확인 · <a href="https://policies.google.com/privacy">개인정보 안내</a></dd>
   </dl>
-  <p>세 곳 모두 해외 업체라 정보가 한국 밖에서 처리될 수 있습니다. 앱을 열거나 로그인하고 저장할 때 암호화된 통신으로 전송됩니다. 원하지 않으면 로그인하지 않고 기기에만 저장해서 쓸 수 있습니다.</p>
+  <p>계정과 내역은 Supabase의 서울 서버에 저장합니다. 다만 세 곳 모두 해외 업체라 정보가 한국 밖에서 처리될 수 있습니다. 앱을 열거나 로그인하고 저장할 때 암호화된 통신으로 전송됩니다. 원하지 않으면 로그인하지 않고 기기에만 저장해서 쓸 수 있습니다.</p>
 
   <h2>4. 어떻게 보호하나요</h2>
   <ul>
@@ -86,7 +89,7 @@
 
   <section lang="en">
     <h2>In English</h2>
-    <p>Without signing in, your entries stay in your browser. If you sign in with Google, we receive your email address, name, profile picture URL and account ID, and store them with your entries in Supabase so your devices stay in sync. Vercel hosts the site. These providers may process data outside your country and keep access logs such as IP addresses.</p>
+    <p>Without signing in, your entries stay in your browser. If you sign in with Google, we receive your email address, name, profile picture URL and account ID, and store them with your entries in Supabase so your devices stay in sync. Vercel hosts the site. If you set up the optional card automation, your iPhone Shortcut sends us the text of card notifications; we strip names and card numbers, store only payments, and delete the original text once the app has read it. These providers may process data outside your country and keep access logs such as IP addresses.</p>
     <p>There are no ads or trackers. We do not sell your data or use it to train AI. The operator can technically access stored entries, and does so only to fix a fault or at your request. You can export your data, or delete your account and everything in it, from Settings.</p>
   </section>
 </main>

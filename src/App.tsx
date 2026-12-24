@@ -1,14 +1,17 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { CalendarDays, Plus, Repeat, Settings } from 'lucide-react';
+import { CalendarDays, CreditCard, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
+import { setKey } from './lib/cards';
 import * as L from './lib/ledger';
 import { addBackup, loadLedger, saveLedger, wipeLocal } from './lib/storage';
 import { Presence, Screens, SPRINGS, reducedMotion, usePresence } from './lib/motion';
 import { ComradeContext, dateLabel, useText } from './lib/text';
 import { useCloud } from './lib/useCloud';
 import { Calendar, type CalendarHandle } from './components/Calendar';
+import { CardPage } from './components/CardPage';
+import { CardSheet, GuideSheet, PurchaseSheet, type CardPanel } from './components/CardSheets';
 import { DayView } from './components/DayView';
 import { EntrySheet, type Editing } from './components/EntrySheet';
 import { RecurringPage } from './components/RecurringPage';
@@ -17,9 +20,10 @@ import { TidySheet } from './components/TidySheet';
 import { Lens } from './glass/Lens';
 import { Button, Sheet } from './components/ui';
 
-type Tab = 'calendar' | 'recurring' | 'settings';
+type Tab = 'calendar' | 'cards' | 'recurring' | 'settings';
 const TABS = [
   { id: 'calendar', label: '달력', Icon: CalendarDays },
+  { id: 'cards', label: '카드', Icon: CreditCard },
   { id: 'recurring', label: '반복', Icon: Repeat },
   { id: 'settings', label: '설정', Icon: Settings },
 ] as const;
@@ -132,6 +136,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const [selected, setSelected] = useState(today);
   const [dayOpen, setDayOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [panel, setPanel] = useState<CardPanel | null>(null);
   const [tidyOpen, setTidyOpen] = useState<'tidy' | 'balance' | null>(null);
   const [toast, setToast] = useState<{ message: string; before: Ledger; after: Ledger } | null>(null);
   const [range, setRange] = useState({ from: 0, to: 5 });
@@ -162,7 +167,9 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   };
   const replace = (next: Ledger, reason: string, message: string) => {
     addBackup(store.get(), reason);
-    commit(next, message);
+    // 예전 상태로 돌아가도 단축어에 넣어 둔 주소는 계속 쓸 수 있어야 한다
+    const key = store.get().book?.key;
+    commit(key && !L.isEmpty(next) ? setKey(next, key) : next, message);
   };
   // 되돌리는 사이 다른 기기에서 들어온 변경은 살린다
   const undo = () => {
@@ -197,6 +204,11 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     clearDevice(id);
     return true;
   };
+
+  const changeKey = useCallback((key: string) => {
+    store.set(setKey(store.get(), key));
+  }, [store.get, store.set]);
+  const guided = panel?.kind === 'guide' && ledger.book?.cards.find((c) => c.id === panel.cardId);
 
   const select = useCallback((day: string) => {
     setSelected(day);
@@ -264,15 +276,16 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
         <span className="text-[10px] font-medium leading-3">{format(parseISO(today), 'EEEEE', { locale: ko })}</span>
         <span className="text-[18px] font-medium leading-5">{Number(today.slice(8))}</span>
       </button>
-      <button type="button" aria-label="내역 추가" onClick={() => setEditing({ mode: 'new', date: tab === 'calendar' && selected > today ? selected : today, repeat: tab === 'recurring' })}
+      <button type="button" aria-label={tab !== 'cards' ? '내역 추가' : ledger.book?.cards.length ? '카드 내역 추가' : '카드 추가'}
+        onClick={() => tab === 'cards' ? setPanel({ kind: ledger.book?.cards.length ? 'buy' : 'card' }) : setEditing({ mode: 'new', date: tab === 'calendar' && selected > today ? selected : today, repeat: tab === 'recurring' })}
         className="glass press-glass bottom-bar isolate absolute right-6 z-20 grid size-12 place-items-center rounded-full lg:hidden">
         <Lens />
         <Plus className="size-6" aria-hidden />
       </button>
-      <nav aria-label="주 메뉴" className="glass bottom-bar isolate absolute inset-x-0 z-20 mx-auto grid w-42 grid-cols-3 rounded-full lg:p-1 lg:relative lg:inset-auto lg:mx-0 lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
+      <nav aria-label="주 메뉴" className="glass bottom-bar isolate absolute inset-x-0 z-20 mx-auto grid w-[min(13.25rem,calc(100%-9.5rem))] grid-cols-4 rounded-full lg:p-1 lg:relative lg:inset-auto lg:mx-0 lg:flex lg:w-20 lg:shrink-0 lg:flex-col lg:gap-1 lg:rounded-[28px]">
         <Lens />
         <span ref={pill} data-pill aria-hidden style={{ '--i': tabIndex } as CSSProperties}
-          className="tab-pill absolute inset-y-1 left-1 -z-10 w-[calc(100%/3-0.5rem)] rounded-full lg:inset-y-auto lg:left-1 lg:top-1 lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
+          className="tab-pill absolute inset-y-1 left-1 -z-10 w-[calc(100%/4-0.5rem)] rounded-full lg:inset-y-auto lg:left-1 lg:top-1 lg:h-18 lg:w-[calc(100%-0.5rem)] lg:rounded-3xl" />
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" onClick={() => { if (id !== tab) closePast(); setTab(id); }} aria-label={t(label)} aria-current={tab === id ? 'page' : undefined}
             className={`press-glass flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full transition-colors text-[11px] lg:min-h-18 lg:rounded-3xl ${tab === id ? 'font-bold text-accent' : 'font-semibold text-ink'}`}>
@@ -287,8 +300,10 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
               showBalance={showBalance} onTitleTap={tapTitle} onToday={tapToday} onClosePast={closePast} />
         ) : (
           <div data-glass-source className="min-h-0 flex-1 overflow-y-auto">
-            <h1 data-chunk className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(tab === 'recurring' ? '반복' : '설정')}</h1>
-            {tab === 'recurring' ? (
+            <h1 data-chunk className="mx-auto max-w-xl px-5 pt-[calc(1rem+env(safe-area-inset-top))] text-[32px] font-bold tracking-tight">{t(TABS[tabIndex].label)}</h1>
+            {tab === 'cards' ? (
+              <CardPage ledger={ledger} today={today} onOpen={setPanel} />
+            ) : tab === 'recurring' ? (
               <RecurringPage ledger={ledger} today={today}
                 onAdd={() => setEditing({ mode: 'new', date: today, repeat: true })}
                 onEdit={(rule, from) => setEditing({ mode: 'rule', rule, from })} />
@@ -327,6 +342,17 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       <Presence>{editing && (
         <EntrySheet editing={editing} ledger={ledger} showBalance={showBalance} onClose={() => setEditing(null)}
           onSave={(next, message) => { commit(next, message); setEditing(null); }} />
+      )}</Presence>
+      <Presence>{panel?.kind === 'card' && (
+        <CardSheet card={panel.card} ledger={ledger} today={today} onClose={() => setPanel(null)} onGuide={(cardId) => setPanel({ kind: 'guide', cardId })}
+          onSave={(next, message, cardId) => { commit(next, message); setPanel(cardId ? { kind: 'guide', cardId } : null); }} />
+      )}</Presence>
+      <Presence>{panel?.kind === 'buy' && (
+        <PurchaseSheet purchase={panel.purchase} notice={panel.notice} ledger={ledger} today={today} onClose={() => setPanel(null)}
+          onSave={(next, message) => { commit(next, message); setPanel(null); }} />
+      )}</Presence>
+      <Presence>{guided && (
+        <GuideSheet card={guided} ledger={ledger} cloud={cloud} onKey={changeKey} onClose={() => setPanel(null)} />
       )}</Presence>
       <Presence>{cloud.conflict && (
         <Sheet title="어느 데이터를 쓸까요?" onClose={cloud.dismissConflict}>

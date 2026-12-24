@@ -42,11 +42,58 @@ export interface Anchor {
   tidiedThrough?: string;
 }
 
+export interface Card {
+  /** 'hyundai'처럼 짧은 이름. 단축어가 부르는 주소에 들어간다 */
+  id: string;
+  name: string;
+  payDay: number; // 1~28
+  /** 이날까지 쓴 돈이 바로 다음 결제일에 나간다. 31은 말일 */
+  closeDay: number;
+  /** 달력에 카드값을 넣는 반복 내역. '이후 모두'를 고치면 규칙이 나뉘므로 여러 개일 수 있다 */
+  ruleIds: string[];
+  /** 기록을 시작한 날. 그 전에 시작한 이용 기간은 일부만 기록돼 있다 */
+  since: string;
+}
+
+export interface Purchase {
+  id: string;
+  cardId: string;
+  at: string; // yyyy-MM-ddTHH:mm
+  merchant: string;
+  /** 원화. 해외 결제는 어림값이고, 환율을 모르면 0 */
+  amount: number;
+  months: number; // 1은 일시불
+  foreign?: string; // 'USD 22'
+  /** 취소됨. 취소한 알림의 id와 표식, 직접 취소했으면 'manual' */
+  canceled?: string;
+  /** 승인 기록 없이 취소만 온 것 */
+  orphan?: boolean;
+  /** 같은 알림이 두 번 와도 한 번만 넣기 위한 표식 */
+  mark?: string;
+}
+
+/** 결제인지 읽어내지 못한 알림 */
+export interface Notice {
+  id: string;
+  cardId: string;
+  at: string;
+  text: string;
+}
+
+export interface CardBook {
+  /** 단축어 주소에 들어가는 열쇠 */
+  key?: string;
+  cards: Card[];
+  purchases: Purchase[];
+  notices: Notice[];
+}
+
 export interface Ledger {
   anchor: Anchor;
   transactions: Transaction[];
   rules: RecurringTransaction[];
   exceptions: RecurringException[];
+  book?: CardBook;
 }
 
 export interface Entry extends Transaction {
@@ -56,6 +103,8 @@ export interface Entry extends Transaction {
   settled: boolean;
   /** 사용자가 정리해서 기록으로만 남은 내역 */
   tidied: boolean;
+  /** 카드값이면 지금까지 쓴 금액과 금액의 근거 */
+  card?: { spent: number; estimated: boolean };
 }
 
 export interface Day {

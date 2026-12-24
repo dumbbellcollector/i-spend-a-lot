@@ -84,8 +84,16 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
     >
       <form id="entry-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
         {entry && rule && (
-          <Segmented label="바꿀 범위" value={scope} onChange={(v) => { setScope(v); setDate(from); }}
+          <Segmented label="바꿀 범위" value={scope} onChange={(v) => {
+              setScope(v);
+              setDate(from);
+              // 카드값은 쓴 금액에 따라 달라진다. '이후 모두'에서 고치는 것은 반복 내역의 예상 금액이다
+              if (entry.card && amount === (v === 'all' ? entry.amount : rule.amount)) setAmount(v === 'all' ? rule.amount : entry.amount);
+            }}
             options={[{ value: 'one', label: `이번만 (${shortDate(from)})` }, { value: 'all', label: '이후 모두' }]} />
+        )}
+        {entry?.card && (
+          <p className="text-sm text-sub">{scope === 'all' ? '쓴 금액을 아직 모를 때 넣는 예상 금액이에요' : `카드 탭에 모인 금액은 ${won(entry.card.spent)}이에요. 여기서 고치면 이번 달은 고친 금액을 써요`}</p>
         )}
         {!source && (
           <Segmented<TransactionType> label="구분" value={type} onChange={setType} options={[{ value: 'expense', label: t('지출') }, { value: 'income', label: t('수입') }]} />

@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import type { Ledger, RecurringTransaction } from '../types';
-import { nextOccurrence, shift } from '../lib/ledger';
+import { upcoming } from '../lib/ledger';
 import { frequencyLabel, shortDate, useText } from '../lib/text';
 import { Button } from './ui';
 
@@ -9,14 +9,11 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
 }) {
   const { t, won } = useText();
   const items = ledger.rules
-    .map((rule) => {
-      const settled = ledger.anchor.settled.includes(`dynamic-${rule.id}-${today}`);
-      const start = settled || (ledger.anchor.clearedThrough ?? '') >= today ? shift(today, 1) : today;
-      return { rule, next: nextOccurrence(rule, start) };
-    })
+    .map((rule) => ({ rule, next: upcoming(ledger, rule, today) }))
     .filter((x): x is { rule: RecurringTransaction; next: string } => x.next !== null)
     .sort((a, b) => a.next.localeCompare(b.next));
 
+  const cardRules = new Set(ledger.book?.cards.flatMap((c) => c.ruleIds));
   const group = (type: 'income' | 'expense', title: string) => {
     const list = items.filter((x) => x.rule.type === type);
     if (!list.length) return null;
@@ -33,7 +30,7 @@ export function RecurringPage({ ledger, today, onAdd, onEdit }: {
               <button type="button" onClick={() => onEdit(rule, next)} className="tap flex min-h-16 w-full items-center gap-2 rounded-lg text-left">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{rule.memo || t(type === 'income' ? '수입' : '지출')}</span>
-                  <span className="text-[13px] text-sub">{frequencyLabel(rule)} · 다음 {shortDate(next)}{rule.endDate && ` · ${shortDate(rule.endDate)}까지`}</span>
+                  <span className="text-[13px] text-sub">{frequencyLabel(rule)} · 다음 {shortDate(next)}{rule.endDate && ` · ${shortDate(rule.endDate)}까지`}{cardRules.has(rule.id) && ' · 카드 예상 금액'}</span>
                 </span>
                 <span className={`font-semibold ${type === 'income' ? 'text-accent' : 'text-neg'}`}>{won(rule.amount)}</span>
                 <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />

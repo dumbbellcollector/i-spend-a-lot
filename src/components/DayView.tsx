@@ -21,7 +21,7 @@ export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
                 <span className={`block truncate ${e.isActive ? '' : 'line-through'} ${e.tidied ? 'italic text-faint' : ''}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
                 {(e.isRecurring || e.tidied) && (
                   <span className="flex items-center gap-1 text-[13px] text-sub">
-                    {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{e.dynamic ? '반복' : '반복 (따로 고침)'}</>}
+                    {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{e.card ? (e.card.estimated ? `예상 · 지금까지 ${won(e.card.spent)}` : '카드로 쓴 금액') : e.dynamic ? '반복' : '반복 (따로 고침)'}</>}
                     {e.tidied && <span>{e.isRecurring && '· '}정리됨</span>}
                   </span>
                 )}

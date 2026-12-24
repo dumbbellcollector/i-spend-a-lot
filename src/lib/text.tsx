@@ -7,7 +7,7 @@ import type { RecurringTransaction } from '../types';
 export const ComradeContext = createContext(false);
 
 const COMRADE: Record<string, string> = {
-  달력: '류통 장부', 반복: '배급계획', 설정: '통제실',
+  달력: '류통 장부', 카드: '외상 장부', 반복: '배급계획', 설정: '통제실',
   수입: '배급', 지출: '소모', 금액: '액수', 내용: '사연', 날짜: '공작 날자',
   저장: '보존하기', 삭제: '숙청', 추가: '동향 보고', 되돌리기: '원상 복구',
   '내역 추가': '동향 등록', '내역 수정': '과업 교정', '반복 수입': '정기 배급', '반복 지출': '정기 소모',

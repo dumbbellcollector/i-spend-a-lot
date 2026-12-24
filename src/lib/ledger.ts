@@ -1,5 +1,6 @@
 import { addDays, addMonths, differenceInCalendarDays, format, getDaysInMonth, parseISO } from 'date-fns';
-import type { Anchor, Day, Entry, Ledger, RecurringException, RecurringTransaction, Transaction } from '../types';
+import type { Anchor, Card, CardBook, Day, Entry, Ledger, Notice, Purchase, RecurringException, RecurringTransaction, Transaction } from '../types';
+import { billFor, billTotals } from './billing';
 
 export const dayKey = (d: Date) => format(d, 'yyyy-MM-dd');
 export const shift = (day: string, n: number) => dayKey(addDays(parseISO(day), n));
@@ -15,7 +16,7 @@ export const emptyLedger = (today: string): Ledger => ({
 });
 
 export const isEmpty = (l: Ledger) =>
-  !l.transactions.length && !l.rules.length && l.anchor.balance === 0;
+  !l.transactions.length && !l.rules.length && l.anchor.balance === 0 && !l.book?.cards.length;
 
 export const normalizeTransactions = (list: Transaction[]): Transaction[] =>
   list.map((t) => ({ ...t, date: toDay(t.date) }));
@@ -52,12 +53,16 @@ export function nextOccurrence(rule: RecurringTransaction, from: string): string
 
 const dynamicId = (ruleId: string, day: string) => `dynamic-${ruleId}-${day}`;
 
-export function computeDays(l: Ledger, from: string, to: string): Map<string, Day> {
+/** now는 카드 이용 기간이 끝났는지 볼 때만 쓴다 */
+export function computeDays(l: Ledger, from: string, to: string, now = dayKey(new Date())): Map<string, Day> {
   const { anchor } = l;
   const settled = new Set(anchor.settled);
   const byDay = new Map<string, Transaction[]>();
   for (const t of l.transactions) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
   const exceptions = new Map(l.exceptions.map((e) => [`${e.recurringId}|${e.date}`, e]));
+
+  const cardOf = new Map(l.book?.cards.flatMap((c) => c.ruleIds.map((id) => [id, c] as const)));
+  const totals = billTotals(l.book);
 
   const result = new Map<string, Day>();
   let balance = anchor.balance;
@@ -74,8 +79,11 @@ export function computeDays(l: Ledger, from: string, to: string): Map<string, Da
         const ex = exceptions.get(`${r.id}|${day}`);
         if (ex?.isDeleted || manual.some((t) => t.recurringId === r.id)) continue;
         const id = dynamicId(r.id, day);
+        const card = cardOf.get(r.id);
+        const bill = card && r.type === 'expense' ? billFor(card, day, r.amount, totals, now) : undefined;
         entries.push({
-          id, date: day, type: r.type, amount: r.amount, memo: r.memo,
+          id, date: day, type: r.type, amount: bill?.amount ?? r.amount, memo: r.memo,
+          ...(bill && { card: { spent: bill.spent, estimated: bill.estimated } }),
           isActive: ex?.isActive !== false, recurringId: r.id, isRecurring: true,
           dynamic: true, settled: isSettled(id), tidied: isTidied(id),
         });
@@ -95,7 +103,13 @@ export function computeDays(l: Ledger, from: string, to: string): Map<string, Da
   return result;
 }
 
-export const balanceOn = (l: Ledger, day: string) => computeDays(l, day, day).get(day)?.balance ?? null;
+export const balanceOn = (l: Ledger, day: string, now?: string) => computeDays(l, day, day, now).get(day)?.balance ?? null;
+
+/** 아직 잔고에 반영되지 않은 다음 발생일 */
+export function upcoming(l: Ledger, rule: RecurringTransaction, today: string): string | null {
+  const settled = l.anchor.settled.includes(dynamicId(rule.id, today));
+  return nextOccurrence(rule, settled || (l.anchor.clearedThrough ?? '') >= today ? shift(today, 1) : today);
+}
 
 // ---------- 변경 ----------
 
@@ -211,6 +225,9 @@ export function changeRule(l: Ledger, ruleId: string, from: string, values: Rule
   const mine = (x: { recurringId?: string; date: string }) => x.recurringId === ruleId && x.date >= from;
   return {
     ...l,
+    ...(split && l.book && {
+      book: { ...l.book, cards: l.book.cards.map((c) => (c.ruleIds.includes(ruleId) ? { ...c, ruleIds: [...c.ruleIds, id] } : c)) },
+    }),
     anchor: split ? withSettled(l, dynamicId(ruleId, from), dynamicId(id, from)) : l.anchor,
     rules: split
       ? [...l.rules.map((r) => (r.id === ruleId ? { ...r, endDate: shift(from, -1) } : r)), next]
@@ -276,6 +293,9 @@ const pack = {
     JSON.stringify([r.type, r.amount, r.memo, r.startDate, r.endDate ?? '', r.frequency, r.customInterval ?? 0]),
   ex: (e: RecurringException) => JSON.stringify([e.isActive !== false, !!e.isDeleted]),
   anchor: (a: Anchor) => JSON.stringify([a.date, a.balance, [...a.settled].sort(), a.clearedThrough ?? '', a.tidiedThrough ?? '']),
+  card: (c: Card) => JSON.stringify([c.name, c.payDay, c.closeDay, c.ruleIds, c.since]),
+  buy: (p: Purchase) => JSON.stringify([p.cardId, p.at, p.merchant, p.amount, p.months, p.foreign ?? '', p.canceled ?? '']),
+  notice: (n: Notice) => n.text,
 };
 const exKey = (e: RecurringException) => `${e.recurringId}|${e.date}`;
 const idOf = <T extends { id: string }>(x: T) => x.id;
@@ -293,6 +313,17 @@ function mergeList<T>(base: T[], mine: T[], theirs: T[], key: (x: T) => string, 
   return out;
 }
 
+const NO_BOOK: CardBook = { cards: [], purchases: [], notices: [] };
+function mergeBook(base = NO_BOOK, mine = NO_BOOK, theirs = NO_BOOK): CardBook | undefined {
+  const book: CardBook = {
+    key: base.key !== mine.key ? mine.key : theirs.key,
+    cards: mergeList(base.cards, mine.cards, theirs.cards, idOf<Card>, pack.card),
+    purchases: mergeList(base.purchases, mine.purchases, theirs.purchases, idOf<Purchase>, pack.buy),
+    notices: mergeList(base.notices, mine.notices, theirs.notices, idOf<Notice>, pack.notice),
+  };
+  return book.key || book.cards.length || book.purchases.length || book.notices.length ? book : undefined;
+}
+
 /** 공통 조상(base) 이후 양쪽이 바꾼 것을 합친다. 같은 항목을 둘 다 바꿨으면 mine이 이긴다. */
 export function merge(base: Ledger, mine: Ledger, theirs: Ledger): Ledger {
   return {
@@ -300,6 +331,7 @@ export function merge(base: Ledger, mine: Ledger, theirs: Ledger): Ledger {
     transactions: mergeList(base.transactions, mine.transactions, theirs.transactions, idOf<Transaction>, pack.tx),
     rules: mergeList(base.rules, mine.rules, theirs.rules, idOf<RecurringTransaction>, pack.rule),
     exceptions: mergeList(base.exceptions, mine.exceptions, theirs.exceptions, exKey, pack.ex),
+    book: mergeBook(base.book, mine.book, theirs.book),
   };
 }
 
@@ -310,6 +342,10 @@ export function same(a: Ledger, b: Ledger): boolean {
       l.transactions.map((t) => t.id + pack.tx(t)).sort(),
       l.rules.map((r) => r.id + pack.rule(r)).sort(),
       l.exceptions.map((e) => exKey(e) + pack.ex(e)).sort(),
+      l.book?.key ?? '',
+      (l.book?.cards ?? []).map((c) => c.id + pack.card(c)).sort(),
+      (l.book?.purchases ?? []).map((p) => p.id + pack.buy(p)).sort(),
+      (l.book?.notices ?? []).map((n) => n.id).sort(),
     ]);
   return canon(a) === canon(b);
 }
