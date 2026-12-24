@@ -36,6 +36,9 @@ document.addEventListener('click', (e) => {
   const r = (e.target as Element).closest?.('button')?.getBoundingClientRect();
   if (r) tapped = { x: r.left + r.width / 2, y: r.top + r.height / 2, at: performance.now() };
 }, true);
+// 키보드로 조작하는 동안에만 선택 테두리를 보여준다 (index.css)
+document.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.documentElement.dataset.keyboard = ''; }, true);
+document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keyboard; }, true);
 export const tapOrigin = () => (tapped && performance.now() - tapped.at < 400 ? tapped : null);
 
 const PresenceContext = createContext<{ closing: boolean; done: () => void }>({ closing: false, done: () => {} });

@@ -121,7 +121,7 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
           <Segmented<TransactionType> label="구분" value={type} onChange={setType} options={[{ value: 'expense', label: t('지출') }, { value: 'income', label: t('수입') }]} />
         )}
         {showRepeat && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 *:min-w-0">
             <label className="block text-sm text-sub">반복
               <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)} className={`${inputClass} mt-1`}>
                 {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}

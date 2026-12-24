@@ -20,6 +20,8 @@ export function Sheet({ title, onClose, children, footer }: { title: ReactNode; 
   useLayoutEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
+    // 그냥 두면 브라우저가 첫 버튼(닫기)을 선택해 둔다
+    panel.current!.focus({ preventScroll: true });
     const r = panel.current!.getBoundingClientRect();
     const from = tapOrigin();
     panel.current!.style.transformOrigin = from ? `${from.x - r.left}px ${from.y - r.top}px` : '50% 100%';
@@ -85,8 +87,8 @@ export function Sheet({ title, onClose, children, footer }: { title: ReactNode; 
 
   return createPortal(
     <dialog ref={ref} className="sheet" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      <div ref={dim} className="sheet-dim" onClick={onClose} />
-      <div ref={panel} className="glass-thick relative isolate mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[calc(100%-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[34px]">
+      <div ref={dim} className="sheet-dim touch-none" onClick={onClose} />
+      <div ref={panel} tabIndex={-1} className="glass-thick outline-none relative isolate mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[calc(100%-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[34px]">
         <Lens kind="thick" />
         <header
           className="touch-none select-none"
@@ -105,8 +107,8 @@ export function Sheet({ title, onClose, children, footer }: { title: ReactNode; 
             </button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4 pt-2">{children}</div>
-        {footer && <footer className="flex gap-2 px-4 pb-4 pt-2">{footer}</footer>}
+        <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain px-6 pb-4 pt-2">{children}</div>
+        {footer && <footer className="flex touch-none gap-2 px-4 pb-4 pt-2">{footer}</footer>}
       </div>
     </dialog>,
     document.body,
