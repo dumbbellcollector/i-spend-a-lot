@@ -1,6 +1,6 @@
 /**
  * 아이폰 단축어가 카드 앱 알림을 보내는 곳: POST /api/card?c=카드&k=열쇠
- * 이름과 카드번호를 지우고, 결제로 보이는 알림만 저장한다. 인증번호 같은 다른 알림은 저장하지 않는다.
+ * 은행 앱은 c가 'bank-'로 시작한다. 이름과 카드번호, 계좌번호를 지우고, 결제나 입출금으로 보이는 알림만 저장한다. 인증번호 같은 다른 알림은 저장하지 않는다.
  */
 const LIMIT = 1000;
 
@@ -11,19 +11,32 @@ function strings(v: unknown): string[] {
   return v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [];
 }
 
+/** '홍*동님'에서 본인 이름의 모양을 알아내, 같은 글에 그대로 적힌 본인 이름도 지운다 */
+function hideOwner(text: string): string {
+  const masked = /(?<![가-힣*])([가-힣][가-힣*]{1,4})\s*님/.exec(text)?.[1];
+  if (!masked?.includes('*')) return text;
+  const name = masked.replace(/\*/g, '[가-힣]');
+  // 두 글자 이름은 다른 낱말과 겹치기 쉬워 따로 떨어져 있을 때만 지운다
+  return text.replace(new RegExp(masked.length > 2 ? name : `(?<![가-힣])${name}(?![가-힣])`, 'g'), ' 내 계좌 ');
+}
+
 export function clean(text: string): string {
-  return text
+  return hideOwner(text)
     .replace(/\r\n?/g, '\n')
     .replace(/[가-힣*○]{2,6}\s*님\s*,?/g, ' ')
     .replace(/\(\s*[\d*]{3,5}\s*\)/g, '')
     .replace(/(^|\s)\d\*\d\*(?=\s|$)/g, '$1')
     .replace(/\d{4}[-\s]?[\d*]{4}[-\s]?[\d*]{4}[-\s]?[\d*]{3,4}/g, '')
+    .replace(/\d{2,6}-[\d*]{2,6}-[\d*]{3,8}(-[\d*]+)?|\d{3,6}\*{2,}\d{2,4}/g, '')
     .replace(/[ \t]+/g, ' ')
     .trim();
 }
 
 export const looksLikePayment = (text: string) =>
   !/인증\s*번호|인증\s*코드|비밀\s*번호|\(광고\)/.test(text) && /\d/.test(text) && /승인|취소|일시불|할부|결제/.test(text);
+
+export const looksLikeTransfer = (text: string) =>
+  !/인증\s*번호|인증\s*코드|비밀\s*번호|광고|이벤트|혜택|하면|하세요|드려요/.test(text) && /\d/.test(text) && /입금|출금|토스뱅크[^]*결제|결제[^]*토스뱅크/.test(text);
 
 async function rateOf(currency: string): Promise<number | null> {
   try {
@@ -49,8 +62,8 @@ export async function POST(request: Request): Promise<Response> {
     // JSON이 아니면 받은 글 그대로 읽는다
   }
   const text = clean(raw).slice(0, LIMIT);
-  const result = !text ? 'empty' : looksLikePayment(text) ? 'saved' : 'skipped';
-  const currency = result === 'saved' ? /\b([A-Z]{3})\s*\d/.exec(text)?.[1] : undefined;
+  const result = !text ? 'empty' : (card.startsWith('bank-') ? looksLikeTransfer : looksLikePayment)(text) ? 'saved' : 'skipped';
+  const currency = result === 'saved' && !card.startsWith('bank-') ? /\b([A-Z]{3})\s*\d/.exec(text)?.[1] : undefined;
 
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: anon } = process.env;
   if (!url || !anon) return reply(503, 'not configured');

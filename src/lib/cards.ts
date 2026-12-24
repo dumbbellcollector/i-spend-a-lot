@@ -95,7 +95,7 @@ export interface InboxRow {
   received_at: string;
 }
 
-function markOf(text: string): string {
+export function markOf(text: string): string {
   let h = 5381;
   for (const c of text.replace(/\s+/g, '')) h = (Math.imul(h, 33) ^ c.codePointAt(0)!) >>> 0;
   return h.toString(36);

@@ -1,9 +1,10 @@
 import { addDays, addMonths, differenceInCalendarDays, format, getDaysInMonth, parseISO } from 'date-fns';
-import type { Anchor, Card, CardBook, Day, Entry, Ledger, Notice, Purchase, RecurringException, RecurringTransaction, Transaction } from '../types';
+import type { Anchor, BankItem, Card, CardBook, Day, Entry, Ledger, Notice, Purchase, RecurringException, RecurringTransaction, Transaction } from '../types';
 import { billFor, billTotals } from './billing';
 
 export const dayKey = (d: Date) => format(d, 'yyyy-MM-dd');
 export const shift = (day: string, n: number) => dayKey(addDays(parseISO(day), n));
+export const minuteNow = () => format(new Date(), "yyyy-MM-dd'T'HH:mm");
 export const newId = (prefix = 'tx') => `${prefix}-${crypto.randomUUID().slice(0, 13)}`;
 const toDay = (s: string) => (s.length === 10 ? s : dayKey(parseISO(s)));
 const signed = (e: { type: string; amount: number }) => (e.type === 'income' ? e.amount : -e.amount);
@@ -16,7 +17,7 @@ export const emptyLedger = (today: string): Ledger => ({
 });
 
 export const isEmpty = (l: Ledger) =>
-  !l.transactions.length && !l.rules.length && l.anchor.balance === 0 && !l.book?.cards.length;
+  !l.transactions.length && !l.rules.length && l.anchor.balance === 0 && !l.book?.cards.length && !l.book?.banks?.length;
 
 export const normalizeTransactions = (list: Transaction[]): Transaction[] =>
   list.map((t) => ({ ...t, date: toDay(t.date) }));
@@ -250,13 +251,13 @@ export function changeRule(l: Ledger, ruleId: string, from: string, values: Rule
  */
 export const tidy = (l: Ledger, today: string, balance: number, settled: string[]): Ledger => ({
   ...l,
-  anchor: { date: today, balance, settled, clearedThrough: l.anchor.clearedThrough, tidiedThrough: today },
+  anchor: { date: today, balance, settled, at: minuteNow(), clearedThrough: l.anchor.clearedThrough, tidiedThrough: today },
 });
 
 /** 지금 잔고만 바꾼다. 지난 내역은 정리하지 않으므로 흐려지지 않는다. settled의 뜻은 tidy와 같다. */
 export const setBalance = (l: Ledger, today: string, balance: number, settled: string[]): Ledger => ({
   ...l,
-  anchor: { ...l.anchor, date: today, balance, settled },
+  anchor: { ...l.anchor, date: today, balance, settled, at: minuteNow() },
 });
 
 // ---------- 예전 버전과의 호환 ----------
@@ -292,10 +293,11 @@ const pack = {
   rule: (r: RecurringTransaction) =>
     JSON.stringify([r.type, r.amount, r.memo, r.startDate, r.endDate ?? '', r.frequency, r.customInterval ?? 0]),
   ex: (e: RecurringException) => JSON.stringify([e.isActive !== false, !!e.isDeleted]),
-  anchor: (a: Anchor) => JSON.stringify([a.date, a.balance, [...a.settled].sort(), a.clearedThrough ?? '', a.tidiedThrough ?? '']),
+  anchor: (a: Anchor) => JSON.stringify([a.date, a.balance, [...a.settled].sort(), a.clearedThrough ?? '', a.tidiedThrough ?? '', a.at ?? '']),
   card: (c: Card) => JSON.stringify([c.name, c.payDay, c.closeDay, c.ruleIds, c.since]),
   buy: (p: Purchase) => JSON.stringify([p.cardId, p.at, p.merchant, p.amount, p.months, p.foreign ?? '', p.canceled ?? '']),
   notice: (n: Notice) => n.text,
+  bank: (i: BankItem) => JSON.stringify([i.pair ?? '', i.ask ?? '']),
 };
 const exKey = (e: RecurringException) => `${e.recurringId}|${e.date}`;
 const idOf = <T extends { id: string }>(x: T) => x.id;
@@ -320,8 +322,10 @@ function mergeBook(base = NO_BOOK, mine = NO_BOOK, theirs = NO_BOOK): CardBook |
     cards: mergeList(base.cards, mine.cards, theirs.cards, idOf<Card>, pack.card),
     purchases: mergeList(base.purchases, mine.purchases, theirs.purchases, idOf<Purchase>, pack.buy),
     notices: mergeList(base.notices, mine.notices, theirs.notices, idOf<Notice>, pack.notice),
+    banks: mergeList(base.banks ?? [], mine.banks ?? [], theirs.banks ?? [], idOf<{ id: string }>, idOf),
+    bankLog: mergeList(base.bankLog ?? [], mine.bankLog ?? [], theirs.bankLog ?? [], idOf<BankItem>, pack.bank),
   };
-  return book.key || book.cards.length || book.purchases.length || book.notices.length ? book : undefined;
+  return book.key || book.cards.length || book.purchases.length || book.notices.length || book.banks!.length ? book : undefined;
 }
 
 /** 공통 조상(base) 이후 양쪽이 바꾼 것을 합친다. 같은 항목을 둘 다 바꿨으면 mine이 이긴다. */
@@ -346,6 +350,8 @@ export function same(a: Ledger, b: Ledger): boolean {
       (l.book?.cards ?? []).map((c) => c.id + pack.card(c)).sort(),
       (l.book?.purchases ?? []).map((p) => p.id + pack.buy(p)).sort(),
       (l.book?.notices ?? []).map((n) => n.id).sort(),
+      (l.book?.banks ?? []).map((b) => b.id).sort(),
+      (l.book?.bankLog ?? []).map((i) => i.id + pack.bank(i)).sort(),
     ]);
   return canon(a) === canon(b);
 }

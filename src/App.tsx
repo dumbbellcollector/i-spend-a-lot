@@ -3,6 +3,7 @@ import { addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } fr
 import { ko } from 'date-fns/locale';
 import { CalendarDays, CreditCard, Plus, Repeat, Settings } from 'lucide-react';
 import type { Entry, Ledger } from './types';
+import { bankNotices, bankOf, connectBank, disconnectBank, questions } from './lib/bank';
 import { setKey } from './lib/cards';
 import * as L from './lib/ledger';
 import { addBackup, loadLedger, saveLedger, wipeLocal } from './lib/storage';
@@ -10,6 +11,7 @@ import { Presence, Screens, SPRINGS, reducedMotion, usePresence } from './lib/mo
 import { ComradeContext, dateLabel, useText } from './lib/text';
 import { useCloud } from './lib/useCloud';
 import { Calendar, type CalendarHandle } from './components/Calendar';
+import { BankCheckSheet } from './components/BankCheckSheet';
 import { CardPage } from './components/CardPage';
 import { CardSheet, GuideSheet, PurchaseSheet, type CardPanel } from './components/CardSheets';
 import { DayView } from './components/DayView';
@@ -208,7 +210,15 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
   const changeKey = useCallback((key: string) => {
     store.set(setKey(store.get(), key));
   }, [store.get, store.set]);
-  const guided = panel?.kind === 'guide' && ledger.book?.cards.find((c) => c.id === panel.cardId);
+  const guided = panel?.kind === 'guide' ? (bankOf(panel.cardId) ?? ledger.book?.cards.find((c) => c.id === panel.cardId)) : undefined;
+  const openBank = (id: string) => {
+    store.set(connectBank(store.get(), id));
+    setPanel({ kind: 'guide', cardId: id });
+  };
+  const [checking, setChecking] = useState(false);
+  const toCheck = useMemo(() => ({ questions: questions(ledger), notices: bankNotices(ledger) }), [ledger]);
+  const checkCount = toCheck.questions.length + toCheck.notices.length;
+  const sources = useMemo(() => new Map(ledger.book?.bankLog?.map((i) => [i.id, `${bankOf(i.bankId)?.name ?? '은행'} · ${i.at.slice(11)}`])), [ledger]);
 
   const select = useCallback((day: string) => {
     setSelected(day);
@@ -253,6 +263,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     <DayView
       day={selectedDay}
       showBalance={showBalance}
+      sources={sources}
       onEdit={(entry: Entry) => setEditing({ mode: 'entry', entry })}
       onToggle={(entry) => store.set(L.toggleEntry(store.get(), entry))}
       onAdd={() => setEditing({ mode: 'new', date: selected })}
@@ -309,12 +320,19 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
                 onEdit={(rule, from) => setEditing({ mode: 'rule', rule, from })} />
             ) : (
               <SettingsPage ledger={ledger} today={today} cloud={cloud} theme={theme} onTheme={setTheme} showBalance={showBalance} onToggleBalance={toggleBalance}
-                onTidy={() => setTidyOpen('tidy')} onSignOut={signOut} onDeleteAccount={deleteAccount} onReplace={replace} />
+                onTidy={() => setTidyOpen('tidy')} onBank={openBank} onSignOut={signOut} onDeleteAccount={deleteAccount} onReplace={replace} />
             )}
           </div>
         )}</Screens>
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4 lg:bottom-4">
           <Presence>{!daySheet && toast && <Toast>{toastView}</Toast>}</Presence>
+          <Presence>{!toast && tab === 'calendar' && !dayOpen && checkCount > 0 && (
+            <Toast>
+              <button type="button" onClick={() => setChecking(true)} className="glass-thick press pointer-events-auto relative isolate flex min-h-12 items-center gap-2 rounded-full px-5 text-[15px]">
+                <Lens kind="thick" />확인할 입출금 {checkCount}건<span className="font-semibold text-accent">보기</span>
+              </button>
+            </Toast>
+          )}</Presence>
         </div>
       </main>
 
@@ -352,7 +370,15 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
           onSave={(next, message) => { commit(next, message); setPanel(null); }} />
       )}</Presence>
       <Presence>{guided && (
-        <GuideSheet card={guided} ledger={ledger} cloud={cloud} onKey={changeKey} onClose={() => setPanel(null)} />
+        <GuideSheet target={guided} ledger={ledger} cloud={cloud} onKey={changeKey} onClose={() => setPanel(null)}
+          {...(bankOf(guided.id) && {
+            onBalance: () => { setPanel(null); setTidyOpen('balance'); },
+            onDisconnect: () => { commit(disconnectBank(store.get(), guided.id), `${guided.name} 연결 끊음`); setPanel(null); },
+          })} />
+      )}</Presence>
+      <Presence>{checking && (
+        <BankCheckSheet {...toCheck} ledger={ledger} onClose={() => setChecking(false)} onSave={commit}
+          onAdd={(date) => { setChecking(false); setEditing({ mode: 'new', date }); }} />
       )}</Presence>
       <Presence>{cloud.conflict && (
         <Sheet title="어느 데이터를 쓸까요?" onClose={cloud.dismissConflict}>

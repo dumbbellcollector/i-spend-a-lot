@@ -13,7 +13,8 @@ const short = (name: string) => name.replace(/\s*카드$/, '') || name;
 export function CardPage({ ledger, today, onOpen }: { ledger: Ledger; today: string; onOpen: (p: CardPanel) => void }) {
   const { t, won } = useText();
   const [limit, setLimit] = useState(PAGE);
-  const { cards = [], purchases = [], notices = [] } = ledger.book ?? {};
+  const { cards = [], purchases = [] } = ledger.book ?? {};
+  const notices = ledger.book?.notices.filter((n) => !n.cardId.startsWith('bank-')) ?? [];
   const bills = useMemo(
     () => (ledger.book?.cards ?? []).map((card) => ({ card, ...outlook(ledger, card, today) })).sort((a, b) => a.date.localeCompare(b.date)),
     [ledger, today],

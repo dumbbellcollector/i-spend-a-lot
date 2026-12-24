@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Ledger } from '../types';
+import { receiveBank } from './bank';
 import { newKey, receive, setKey, type InboxRow } from './cards';
 import { CARD_KEY } from './storage';
 
@@ -71,7 +72,7 @@ export async function collect(box: Box, store: { get(): Ledger; set(l: Ledger): 
   const { rows, seen } = await box.read();
   if (rows.length) {
     const before = store.get();
-    const next = receive(before, rows);
+    const next = receiveBank(receive(before, rows), rows);
     if (next !== before) store.set(next);
     if (await save()) await box.remove(rows.map((r) => r.id));
   }

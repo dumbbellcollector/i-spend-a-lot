@@ -40,6 +40,8 @@ export interface Anchor {
   clearedThrough?: string;
   /** 사용자가 마지막으로 정리한 날. 이날까지의 기록은 흐리게 보인다 */
   tidiedThrough?: string;
+  /** 잔고를 맞춘 때 (yyyy-MM-ddTHH:mm). 그 전에 오간 돈은 이미 잔고에 들어 있다 */
+  at?: string;
 }
 
 export interface Card {
@@ -80,12 +82,29 @@ export interface Notice {
   text: string;
 }
 
+/** 은행 앱에서 받은 입출금. 내역 자체는 transactions에 같은 id로 들어간다 */
+export interface BankItem {
+  id: string;
+  bankId: string;
+  at: string;
+  type: TransactionType;
+  amount: number;
+  mark: string;
+  /** 두 통장 사이 이체로 짝지어진 상대 */
+  pair?: string;
+  /** 예정해 둔 이 내역과 같은 돈인지 물어볼 것 */
+  ask?: { id: string; date: string };
+}
+
 export interface CardBook {
   /** 단축어 주소에 들어가는 열쇠 */
   key?: string;
   cards: Card[];
   purchases: Purchase[];
   notices: Notice[];
+  /** 연결한 은행. 'bank-kb'처럼 적는다 */
+  banks?: { id: string }[];
+  bankLog?: BankItem[];
 }
 
 export interface Ledger {

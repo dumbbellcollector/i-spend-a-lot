@@ -4,8 +4,8 @@ import { useText } from '../lib/text';
 import { Button, Switch } from './ui';
 
 /** 하루의 내역. 모바일은 시트 안, PC는 오른쪽 패널에 들어간다. */
-export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
-  day: Day; showBalance: boolean; onEdit: (e: Entry) => void; onToggle: (e: Entry) => void; onAdd: () => void;
+export function DayView({ day, showBalance, sources, onEdit, onToggle, onAdd }: {
+  day: Day; showBalance: boolean; sources: Map<string, string>; onEdit: (e: Entry) => void; onToggle: (e: Entry) => void; onAdd: () => void;
 }) {
   const { t, won } = useText();
   return (
@@ -19,10 +19,11 @@ export function DayView({ day, showBalance, onEdit, onToggle, onAdd }: {
             <button type="button" onClick={() => onEdit(e)} className={`tap flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-lg text-left ${e.isActive ? '' : 'opacity-50'}`}>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate ${e.isActive ? '' : 'line-through'} ${e.tidied ? 'italic text-faint' : ''}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
-                {(e.isRecurring || e.tidied) && (
+                {(e.isRecurring || e.tidied || sources.has(e.id)) && (
                   <span className="flex items-center gap-1 text-[13px] text-sub">
-                    {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{e.card ? (e.card.estimated ? `예상 · 지금까지 ${won(e.card.spent)}` : '카드로 쓴 금액') : e.dynamic ? '반복' : '반복 (따로 고침)'}</>}
-                    {e.tidied && <span>{e.isRecurring && '· '}정리됨</span>}
+                    {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{sources.get(e.id) ?? (e.card ? (e.card.estimated ? `예상 · 지금까지 ${won(e.card.spent)}` : '카드로 쓴 금액') : e.dynamic ? '반복' : '반복 (따로 고침)')}</>}
+                    {!e.isRecurring && sources.get(e.id)}
+                    {e.tidied && <span>{(e.isRecurring || sources.has(e.id)) && '· '}정리됨</span>}
                   </span>
                 )}
               </span>

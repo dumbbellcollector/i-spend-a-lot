@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { format } from 'date-fns';
+import { ChevronRight } from 'lucide-react';
 import type { Ledger } from '../types';
 import { emptyLedger } from '../lib/ledger';
+import { BANKS } from '../lib/bank';
 import { exportText, importText, loadBackups, type Backup } from '../lib/storage';
 import { Presence } from '../lib/motion';
 import { useText } from '../lib/text';
@@ -19,6 +21,7 @@ interface Props {
   showBalance: boolean;
   onToggleBalance: () => void;
   onTidy: () => void;
+  onBank: (id: string) => void;
   onSignOut: () => void;
   /** 지우지 못했으면 false */
   onDeleteAccount: () => Promise<boolean>;
@@ -35,7 +38,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance, onToggleBalance, onTidy, onSignOut, onDeleteAccount, onReplace }: Props) {
+export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance, onToggleBalance, onTidy, onBank, onSignOut, onDeleteAccount, onReplace }: Props) {
   const { t } = useText();
   const [open, setOpen] = useState<'export' | 'import' | 'backups' | 'wipe' | 'leave' | null>(null);
   const close = () => setOpen(null);
@@ -69,6 +72,25 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
             {!cloud.available && <p className="text-sm text-sub">이 주소에는 로그인 설정이 되어 있지 않아요.</p>}
           </>
         )}
+      </Group>
+
+      <Group title="은행 입출금 자동 입력">
+        <p className="text-[15px] text-sub">은행 앱의 입금, 출금 알림을 받아 달력에 바로 넣어요. 아이폰(iOS 27 이상)에서 쓸 수 있어요.</p>
+        <ul className="divide-y divide-line">
+          {BANKS.map((b) => {
+            const seen = cloud.seen[b.id];
+            const on = ledger.book?.banks?.some((x) => x.id === b.id);
+            return (
+              <li key={b.id}>
+                <button type="button" onClick={() => onBank(b.id)} className="tap flex min-h-13 w-full items-center gap-2 rounded-lg text-left">
+                  <span className="flex-1">{b.name}</span>
+                  <span className="text-[15px] text-sub">{!on ? '연결하기' : seen ? `${format(new Date(seen.at), 'M월 d일 HH:mm')}에 받음` : '아직 받은 알림 없음'}</span>
+                  <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </Group>
 
       <Group title="화면">
