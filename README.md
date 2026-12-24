@@ -1,4 +1,6 @@
-# Balance Calendar
+# R1CH
+
+**R**ecursive **I**ntelligence for **C**ash **H**euristics
 
 월급, 카드값, 월세처럼 앞으로 오갈 돈을 달력에 적어 두고 날짜별 예상 잔고를 보는 앱입니다.
 

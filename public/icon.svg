@@ -1,22 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4fa0ff"/><stop offset="1" stop-color="#0a4fd0"/></linearGradient>
-    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e4eeff"/></linearGradient>
-    <linearGradient id="won" gradientUnits="userSpaceOnUse" x1="0" y1="450" x2="0" y2="730"><stop stop-color="#2f86ff"/><stop offset="1" stop-color="#0a4fd0"/></linearGradient>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#032a7a" flood-opacity=".38"/></filter>
-    <clipPath id="card"><rect x="212" y="246" width="600" height="560" rx="128"/></clipPath>
-    <clipPath id="round"><rect width="1024" height="1024" rx="230"/></clipPath>
-  </defs>
+  <defs><linearGradient id="flame" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".22" stop-color="#ffc15a"/><stop offset=".6" stop-color="#ff5a1f"/><stop offset="1" stop-color="#ff2a00" stop-opacity="0"/></linearGradient><clipPath id="round"><rect width="1024" height="1024" rx="230"/></clipPath></defs>
   <g clip-path="url(#round)">
-    <rect width="1024" height="1024" fill="url(#sky)"/>
-    <g transform="translate(512 512) scale(1.17) translate(-512 -506)">
-    <g filter="url(#soft)"><rect x="212" y="246" width="600" height="560" rx="128" fill="url(#page)"/></g>
-    <g clip-path="url(#card)"><rect x="212" y="246" width="600" height="132" fill="#ff4d57"/></g>
-    <g fill="#fff" stroke="#0a4fd0" stroke-opacity=".18" stroke-width="4"><rect x="346" y="196" width="48" height="118" rx="24"/><rect x="630" y="196" width="48" height="118" rx="24"/></g>
-    <g fill="none" stroke="url(#won)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M368 470 L440 712 L512 490 L584 712 L656 470"/>
-      <path d="M322 582 H702"/>
-    </g>
-    </g>
+  <rect width="1024" height="1024" fill="#000"/>
+  <g transform="translate(-13 -6)">
+    <path d="M241 456V206H390A62 62 0 0 1 390 340H241M352 340L446 456" fill="none" stroke="#fff" stroke-width="58"/>
+    <path d="M718 116C742 150 751 184 751 222V366H685V270L630 298V240Z" fill="#fff"/><path d="M690 384H746C755 432 742 474 718 524C694 474 681 432 690 384Z" fill="url(#flame)"/>
+    <path d="M446 640A128 128 0 1 0 446 812" fill="none" stroke="#fff" stroke-width="58"/>
+    <path d="M632 590V862M804 590V862M632 726H804" fill="none" stroke="#fff" stroke-width="58"/>
   </g>
+</g>
 </svg>
