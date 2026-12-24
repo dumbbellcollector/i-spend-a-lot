@@ -84,11 +84,32 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
         <button type="button" onClick={() => setOpen('wipe')} className="min-h-11 text-[15px] text-neg">{t('전체 삭제')}…</button>
       </Group>
 
+      <About />
+
       <Presence>{open === 'export' && <ExportSheet ledger={ledger} onClose={close} />}</Presence>
       <Presence>{open === 'import' && <ImportSheet today={today} onClose={close} onImport={(l) => { close(); onReplace(l, '불러오기 전', '데이터를 불러왔어요'); }} />}</Presence>
       <Presence>{open === 'backups' && <BackupsSheet onClose={close} onRestore={(b) => { close(); onReplace(b.ledger, '되돌리기 전', '이전 상태로 되돌렸어요'); }} />}</Presence>
       <Presence>{open === 'wipe' && <WipeSheet onClose={close} onWipe={() => { close(); onReplace(emptyLedger(today), '전체 삭제 전', '모두 삭제했어요'); }} />}</Presence>
     </div>
+  );
+}
+
+function About() {
+  return (
+    <footer className="flex items-center gap-3 px-1 pt-2">
+      <img src="/icon.svg" alt="" className="size-12 shrink-0" />
+      <div className="min-w-0 flex-1 text-[13px] text-sub">
+        <p className="flex items-baseline justify-between gap-3">
+          <span className="text-[15px] font-semibold text-ink">R1CH</span>
+          <span>버전 {__APP_VERSION__}</span>
+        </p>
+        <p lang="en">
+          {['Recursive', 'Intelligence', 'for', 'Cash', 'Heuristics'].map((w) => (
+            <span key={w}>{w === 'for' ? w : <><b className="font-semibold text-ink">{w[0]}</b>{w.slice(1)}</>} </span>
+          ))}
+        </p>
+      </div>
+    </footer>
   );
 }
 
