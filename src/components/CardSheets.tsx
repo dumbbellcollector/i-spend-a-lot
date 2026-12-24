@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { format, parseISO } from 'date-fns';
 import type { Card, Ledger, Notice, Purchase } from '../types';
-import { nextPayDate, payDateFor, periodOf, shares, usualCloseDay } from '../lib/billing';
+import { billFor, billTotals, nextPayDate, payDateFor, periodOf, shares, usualCloseDay } from '../lib/billing';
 import * as C from '../lib/cards';
-import { newId } from '../lib/ledger';
+import { minuteNow, newId } from '../lib/ledger';
 import { shortDate, useText } from '../lib/text';
 import type { Cloud } from '../lib/useCloud';
 import { AmountInput, Button, inputClass, Segmented, Sheet } from './ui';
@@ -11,6 +11,7 @@ import { AmountInput, Button, inputClass, Segmented, Sheet } from './ui';
 export type CardPanel =
   | { kind: 'card'; card?: Card }
   | { kind: 'buy'; purchase?: Purchase; notice?: Notice }
+  | { kind: 'spent'; card: Card; date: string }
   | { kind: 'guide'; cardId: string };
 
 const DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
@@ -18,13 +19,12 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block text-sm text-sub">{label}<span className="mt-1 block">{children}</span></label>
 );
 
-export function CardSheet({ card, ledger, today, onClose, onSave, onGuide }: {
-  card?: Card; ledger: Ledger; today: string; onClose: () => void; onSave: (next: Ledger, message: string, cardId?: string) => void; onGuide: (cardId: string) => void;
+export function CardSheet({ card, ledger, today, onClose, onSave, onGuide, onSpent }: {
+  card?: Card; ledger: Ledger; today: string; onClose: () => void; onSave: (next: Ledger, message: string, cardId?: string) => void; onGuide: (cardId: string) => void; onSpent: (date: string) => void;
 }) {
   const { won } = useText();
   const cards = ledger.book?.cards ?? [];
-  const taken = new Set(cards.filter((c) => c.id !== card?.id).flatMap((c) => c.ruleIds));
-  const rules = ledger.rules.filter((r) => r.type === 'expense' && r.frequency === 'monthly' && !taken.has(r.id) && !(r.endDate && r.endDate < today));
+  const rules = ledger.rules.filter((r) => r.type === 'expense' && r.frequency === 'monthly' && !(r.endDate && r.endDate < today));
   const guess = (issuer: string) => {
     const hint = C.ISSUERS.find((i) => i.id === issuer)?.hint;
     return hint ? rules.find((r) => r.memo.includes(hint)) : undefined;
@@ -34,14 +34,15 @@ export function CardSheet({ card, ledger, today, onClose, onSave, onGuide }: {
     return rule && Math.min(28, parseISO(rule.startDate).getDate());
   };
   const first = C.ISSUERS.find((i) => !cards.some((c) => c.id === i.id))?.id ?? 'other';
-  const linked = card ? C.cardRule(ledger, card, today)?.rule : guess(first);
+  const linked = card ? undefined : guess(first);
+  const bills = card && C.outlook(ledger, card, today);
 
   const [issuer, setIssuer] = useState(card ? card.id.replace(/-\d+$/, '') : first);
   const [name, setName] = useState(card?.name ?? '');
   const [ruleId, setRuleId] = useState<string | null>(linked?.id ?? null);
   const [payDay, setPayDay] = useState(card?.payDay ?? dayOf(linked?.id ?? null) ?? 25);
   const [closeDay, setCloseDay] = useState(card?.closeDay ?? usualCloseDay(issuer, payDay));
-  const [expected, setExpected] = useState<number | null>(linked?.amount ?? null);
+  const [expected, setExpected] = useState<number | null>(card ? card.expected || null : linked?.amount ?? null);
 
   const changePay = (day: number, by = issuer) => { setPayDay(day); setCloseDay(usualCloseDay(by, day)); };
   const changeRule = (id: string | null) => {
@@ -65,18 +66,30 @@ export function CardSheet({ card, ledger, today, onClose, onSave, onGuide }: {
   const save = () => {
     let id = card?.id ?? issuer;
     for (let n = 2; !card && cards.some((c) => c.id === id); n++) id = `${issuer}-${n}`;
-    const next: Card = { id, name: title, payDay, closeDay, ruleIds: card?.ruleIds ?? [], since: card?.since ?? today };
-    onSave(C.saveCard(ledger, next, ruleId, expected ?? 0, today), card ? `${title} 수정함` : `${title} 추가함`, card ? undefined : id);
+    const next: Card = { id, name: title, payDay, closeDay, ruleIds: [], since: card?.since ?? today, expected: expected ?? 0 };
+    onSave(C.saveCard(ledger, next, ruleId, today), card ? `${title} 수정함` : `${title} 추가함`, card ? undefined : id);
   };
 
   return (
     <Sheet title={card ? card.name : '카드 추가'} onClose={onClose} footer={<>
-      {card && <Button tone="dangerSoft" onClick={() => onSave(C.removeCard(ledger, card.id), `${card.name} 삭제함`)}>삭제</Button>}
+      {card && <Button tone="dangerSoft" onClick={() => onSave(C.removeCard(ledger, card.id, today), `${card.name} 삭제함`)}>삭제</Button>}
       <Button tone="primary" className="flex-1" type="submit" form="card-form" disabled={!title}>저장</Button>
     </>}>
       <form id="card-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
         {card ? (
-          <Button className="w-full" onClick={() => onGuide(card.id)}>알림으로 자동 입력하기</Button>
+          <>
+            <ul className="divide-y divide-line rounded-2xl bg-fill px-4">
+              {[bills!, bills!.later].map((b) => b && (
+                <li key={b.date}>
+                  <button type="button" onClick={() => onSpent(b.date)} className="flex min-h-15 w-full items-center gap-3 py-2 text-left">
+                    <span className="min-w-0 flex-1"><span className="block text-[13px] text-sub">{shortDate(b.date)} 결제 · 지금까지 쓴 금액</span><b className="text-[17px]">{won(b.spent)}</b></span>
+                    <span className="shrink-0 text-[15px] font-semibold text-accent">고치기</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <Button className="w-full" onClick={() => onGuide(card.id)}>알림으로 자동 입력하기</Button>
+          </>
         ) : (
           <Field label="카드사">
             <select value={issuer} onChange={(e) => changeIssuer(e.target.value)} className={inputClass}>
@@ -88,12 +101,13 @@ export function CardSheet({ card, ledger, today, onClose, onSave, onGuide }: {
         {(card || issuer === 'other' || cards.some((c) => c.id === issuer)) && (
           <Field label="이름"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={title || '예: 회사 카드'} autoComplete="off" enterKeyHint="done" className={inputClass} /></Field>
         )}
-        <Field label="달력의 카드값">
+        {!card && rules.length > 0 && <Field label="반복 탭에 넣어 둔 카드값">
           <select value={ruleId ?? ''} onChange={(e) => changeRule(e.target.value || null)} className={inputClass}>
             {rules.map((r) => <option key={r.id} value={r.id}>{r.memo || '지출'} · 매월 {parseISO(r.startDate).getDate()}일 · {won(r.amount)}</option>)}
-            <option value="">새로 만들기</option>
+            <option value="">없음</option>
           </select>
-        </Field>
+          {ruleId && <span className="mt-1 block text-sm text-sub">반복 탭에서 카드 탭으로 옮겨요. 두 번 계산되지 않아요.</span>}
+        </Field>}
         <div className="grid grid-cols-2 gap-3 *:min-w-0">
           <Field label="결제일">
             <select value={payDay} onChange={(e) => changePay(Number(e.target.value))} className={inputClass}>
@@ -113,7 +127,7 @@ export function CardSheet({ card, ledger, today, onClose, onSave, onGuide }: {
         </p>
         <AmountInput label="한 달 예상 금액" value={expected} onChange={setExpected} />
         <p className="text-sm text-sub">이용 기간이 끝나기 전에는 예상 금액과 쓴 금액 중 큰 쪽이 달력에 들어가요. 끝나면 쓴 금액으로 바뀌어요.</p>
-        {card && <p className="text-sm text-sub">카드를 삭제하면 여기 모인 내역도 지워져요. 달력의 반복 카드값은 남아요.</p>}
+        {card && <p className="text-sm text-sub">카드를 삭제하면 여기 모인 내역과 달력의 앞으로 나갈 카드값이 지워져요.</p>}
       </form>
     </Sheet>
   );
@@ -182,6 +196,38 @@ export function PurchaseSheet({ purchase, notice, ledger, today, onClose, onSave
           </Field>
         </div>
         {purchase && <Segmented label="상태" value={canceled ? 'off' : 'on'} onChange={(v) => setCanceled(v === 'off')} options={[{ value: 'on', label: '승인' }, { value: 'off', label: '취소됨' }]} />}
+      </form>
+    </Sheet>
+  );
+}
+
+/** 알림이 빠졌을 때 지금까지 쓴 금액을 통째로 맞춘다 */
+export function SpentSheet({ card, date, ledger, today, onClose, onSave }: {
+  card: Card; date: string; ledger: Ledger; today: string; onClose: () => void; onSave: (next: Ledger, message: string) => void;
+}) {
+  const { won } = useText();
+  const now = minuteNow();
+  const fix = C.fixFor(ledger, card, date);
+  const raw = billFor(card, date, 0, billTotals(C.fixSpent(ledger, card, date, null, now).book), today).spent;
+  const [total, setTotal] = useState<number | null>(raw + (fix?.amount ?? 0));
+  const { from, to } = periodOf(card, date);
+  const closed = to < today;
+  const gap = (total ?? 0) - raw;
+  return (
+    <Sheet title="지금까지 쓴 금액" onClose={onClose} footer={<>
+      {fix && <Button tone="dangerSoft" onClick={() => onSave(C.fixSpent(ledger, card, date, null, now), '알림으로 모은 금액으로 되돌림')}>고친 것 지우기</Button>}
+      <Button tone="primary" className="flex-1" type="submit" form="spent-form" disabled={total === null}>저장</Button>
+    </>}>
+      <form id="spent-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (total !== null) onSave(C.fixSpent(ledger, card, date, total, now), '쓴 금액을 고쳤어요'); }}>
+        <AmountInput label={`${card.name} · ${shortDate(date)}에 나갈 돈`} value={total} onChange={setTotal} autoFocus />
+        <p className="rounded-2xl bg-accent-soft px-4 py-3 text-[15px]" aria-live="polite">
+          모인 내역 {won(raw)}{gap !== 0 && <> {gap > 0 ? '+' : '−'} 직접 맞춘 금액 <b>{won(Math.abs(gap))}</b></>}
+        </p>
+        <p className="text-sm text-sub">
+          {closed ? `이용 기간이 끝났으니 명세서의 결제 금액을 그대로 넣으세요.`
+            : `${shortDate(from)}부터 지금까지 쓴 돈 중 ${shortDate(date)}에 나갈 금액을 넣으세요. 할부는 이번에 낼 만큼만 넣어요. 앞으로 받는 결제는 여기에 계속 더해져요.`}
+        </p>
+        <p className="text-sm text-sub">카드 알림에 적힌 누적 금액은 결제일에 나갈 금액과 달라요. 카드 앱의 결제 예정 금액을 보고 넣어 주세요.</p>
       </form>
     </Sheet>
   );

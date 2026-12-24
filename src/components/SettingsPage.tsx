@@ -198,7 +198,7 @@ function WipeSheet({ onClose, onWipe }: { onClose: () => void; onWipe: () => voi
   const [text, setText] = useState('');
   return (
     <Sheet title="전체 삭제" onClose={onClose} footer={<Button tone="danger" className="flex-1" disabled={text.trim() !== '삭제'} onClick={onWipe}>반복 내역까지 모두 삭제</Button>}>
-      <p className="mb-3 text-[15px]">월급, 카드값 같은 <b>반복 내역과 앞으로의 내역까지 모두</b> 지워져요. 지난 내역을 치우기만 하려면 ‘지난 내역 정리’를 쓰세요.</p>
+      <p className="mb-3 text-[15px]">월급, 월세 같은 <b>반복 내역과 앞으로의 내역까지 모두</b> 지워져요. 지난 내역을 치우기만 하려면 ‘지난 내역 정리’를 쓰세요.</p>
       <label className="block text-sm text-sub">계속하려면 “삭제”라고 입력하세요
         <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className={`${inputClass} mt-1`} />
       </label>

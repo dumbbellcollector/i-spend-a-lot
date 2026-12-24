@@ -1,7 +1,7 @@
 import { format, parseISO } from 'date-fns';
-import type { Card, CardBook, Ledger, Purchase, RecurringTransaction } from '../types';
-import { billFor, billTotals, nextPayDate, payDateFor } from './billing';
-import { addRule, changeRule, computeDays, shift, upcoming } from './ledger';
+import type { Card, CardBook, Ledger, Purchase } from '../types';
+import { billFor, billTotals, cardRuleId, isFix, nextPayDate, payDateFor, periodOf } from './billing';
+import { absorbRules, computeDays, editEntry, shift } from './ledger';
 
 export const ISSUERS = [
   { id: 'hyundai', name: '현대카드', hint: '현대' }, { id: 'hana', name: '하나카드', hint: '하나' }, { id: 'woori', name: '우리카드', hint: '우리' },
@@ -120,7 +120,7 @@ export function receive(l: Ledger, rows: InboxRow[]): Ledger {
     }
     const mark = markOf(row.message);
     const repeated = (m: string | undefined, at: string) => m === mark && (pay.timed || Math.abs(minutes(at, pay.at)) <= 10);
-    const mine = purchases.filter((p) => p.cardId === row.card);
+    const mine = purchases.filter((p) => p.cardId === row.card && !isFix(p));
     if (mine.some((p) => repeated(p.mark, p.at) || (p.canceled?.split('|')[1] === mark))) continue;
 
     const foreign = pay.foreign && `${pay.foreign.currency} ${pay.foreign.amount.toLocaleString('en-US')}`;
@@ -153,52 +153,98 @@ export function receive(l: Ledger, rows: InboxRow[]): Ledger {
 
 // ---------- 바꾸기 ----------
 
-export const cardRule = (l: Ledger, card: Card, today: string): { rule: RecurringTransaction; next: string } | null => {
-  for (const rule of l.rules) {
-    const next = card.ruleIds.includes(rule.id) ? upcoming(l, rule, today) : null;
-    if (next) return { rule, next };
-  }
-  return null;
-};
+const distance = (a: string, b: string) => Math.abs(minutes(`${a}T00:00`, `${b}T00:00`)) / 1440;
 
 /** 다음에 나갈 카드값. later는 이용 기간이 이미 끝났을 때, 지금 쓰는 돈이 쌓이는 그다음 결제일이다. */
 export function outlook(l: Ledger, card: Card, today: string) {
   const totals = billTotals(l.book);
-  const date = cardRule(l, card, today)?.next ?? nextPayDate(card, today);
-  const entry = computeDays(l, date, date, today).get(date)!.entries.find((e) => e.recurringId && card.ruleIds.includes(e.recurringId));
+  const id = cardRuleId(card.id);
+  // 휴일에 밀려 다른 날 빠져나갔거나 날짜를 고친 카드값도 찾는다
+  const find = (date: string) =>
+    computeDays(l, date, date, today).get(date)!.entries.find((e) => e.recurringId === id) ??
+    l.transactions.find((t) => t.recurringId === id && distance(t.date, date) <= 10);
+  let date = nextPayDate(card, today);
+  let entry = find(date);
+  if (entry && (entry.date < today || l.anchor.settled.includes(entry.id))) {
+    date = nextPayDate(card, shift(date, 1));
+    entry = find(date);
+  }
   const { spent } = billFor(card, date, 0, totals, today);
   const open = payDateFor(card, today);
   return {
-    date, spent, amount: entry?.amount ?? spent, inCalendar: !!entry?.isActive,
+    date, spent, amount: entry?.amount ?? spent, inCalendar: entry ? entry.isActive : !spent && !card.expected,
     later: open > date ? { date: open, spent: billFor(card, open, 0, totals, today).spent } : null,
   };
 }
 
-/** 카드를 저장하고, 달력에 들어갈 반복 카드값을 결제일과 예상 금액에 맞춘다. ruleId가 없으면 새로 만든다. */
-export function saveCard(l: Ledger, card: Card, ruleId: string | null, expected: number, today: string): Ledger {
-  const start = nextPayDate(card, shift(today, 1));
+/** 이미 지나간 카드값을 그때 금액으로 굳힌다. 카드 설정을 바꿔도 지난 잔고가 달라지지 않게 한다. */
+function freeze(l: Ledger, cardId: string, through: string, today: string): Ledger {
   let next = l;
-  const rule = l.rules.find((r) => r.id === ruleId);
-  let id = ruleId;
-  if (!rule) {
-    next = addRule(l, { type: 'expense', amount: expected, memo: card.name, startDate: start, frequency: 'monthly' });
-    id = next.rules[next.rules.length - 1].id;
+  const from = l.book?.cards.find((c) => c.id === cardId)?.start;
+  if (!from || from > through) return next;
+  for (const day of computeDays(l, from, through, today).values()) {
+    for (const e of day.entries) if (e.dynamic && e.recurringId === cardRuleId(cardId)) next = editEntry(next, e, e);
   }
-  const saved = { ...card, ruleIds: card.ruleIds.includes(id!) ? card.ruleIds : [id!] };
-  next = edit(next, (b) => ({
-    cards: b.cards.some((c) => c.id === card.id) ? b.cards.map((c) => (c.id === card.id ? saved : c)) : [...b.cards, saved],
-  }));
-  const from = rule && upcoming(l, rule, today);
-  if (!rule || !from) return next;
-  const moved = parseISO(rule.startDate).getDate() !== card.payDay;
-  if (!moved && rule.amount === expected) return next;
-  const { id: _, ...values } = rule;
-  return changeRule(next, rule.id, from, { ...values, amount: expected, startDate: moved ? start : from });
+  return next;
+}
+const dropFuture = (l: Ledger, cardId: string, from: string): Ledger => {
+  const gone = (x: { recurringId?: string; date: string }) => x.recurringId === cardRuleId(cardId) && x.date >= from;
+  return { ...l, transactions: l.transactions.filter((t) => !gone(t)), exceptions: l.exceptions.filter((e) => !gone(e)) };
+};
+
+/** 카드를 저장한다. ruleId는 새 카드가 넘겨받을 반복 카드값이다. */
+export function saveCard(l: Ledger, card: Card, ruleId: string | null, today: string): Ledger {
+  const old = l.book?.cards.find((c) => c.id === card.id);
+  let next = l;
+  let start = today;
+  if (old) {
+    const moved = old.payDay !== card.payDay;
+    next = freeze(l, card.id, moved ? today : shift(today, -1), today);
+    if (moved) {
+      start = shift(today, 1);
+      next = dropFuture(next, card.id, start);
+    } else if (old.start && old.start > today) start = old.start;
+  } else if (ruleId) {
+    next = absorbRules(l, card.id, [ruleId], today);
+    // 날짜가 옮겨지면 예전 날짜에 맞춰 따로 고쳐 둔 앞으로의 카드값은 겹치므로 지운다
+    if (Number(l.rules.find((r) => r.id === ruleId)?.startDate.slice(8)) !== card.payDay) next = dropFuture(next, card.id, today);
+  }
+  const saved = { ...card, ruleIds: [], start };
+  return edit(next, (b) => ({ cards: old ? b.cards.map((c) => (c.id === card.id ? saved : c)) : [...b.cards, saved] }));
 }
 
-export const removeCard = (l: Ledger, id: string) => edit(l, (b) => ({
+/** 지난 카드값은 기록으로 남고 앞으로의 카드값은 달력에서 사라진다 */
+export const removeCard = (l: Ledger, id: string, today: string) => edit(dropFuture(freeze(l, id, shift(today, -1), today), id, today), (b) => ({
   cards: b.cards.filter((c) => c.id !== id), purchases: b.purchases.filter((p) => p.cardId !== id), notices: b.notices.filter((n) => n.cardId !== id),
 }));
+
+/** 이 결제일에 대해 직접 고쳐 둔 차이 */
+export const fixFor = (l: Ledger, card: Card, payDate: string) =>
+  l.book?.purchases.find((p) => isFix(p) && p.cardId === card.id && payDateFor(card, p.at.slice(0, 10)) === payDate);
+
+/** 지금까지 쓴 금액을 total로 맞춘다. 차이만 기록하므로 이후에 받는 결제는 계속 더해진다. null이면 고친 것을 없앤다. */
+export function fixSpent(l: Ledger, card: Card, payDate: string, total: number | null, now: string): Ledger {
+  const old = fixFor(l, card, payDate);
+  const today = now.slice(0, 10);
+  // 달력에서 따로 고쳐 둔 카드값이 있으면 새 금액이 가려진다. 은행에서 이미 빠져나간 것은 그대로 둔다
+  const paid = new Set([...l.anchor.settled, ...(l.book?.bankLog ?? []).map((i) => i.id)]);
+  const manual = l.transactions.find((t) => t.recurringId === cardRuleId(card.id) && t.date >= today && distance(t.date, payDate) <= 10 && !paid.has(t.id));
+  const shown = !manual ? l : {
+    ...l,
+    transactions: l.transactions.filter((t) => t !== manual),
+    exceptions: l.exceptions.filter((e) => !(e.recurringId === manual.recurringId && e.date === payDate)),
+  };
+  const clean = old ? removePurchase(shown, old.id) : shown;
+  if (total === null) return clean;
+  const spent = billFor(card, payDate, 0, billTotals(clean.book), today).spent;
+  const { to } = periodOf(card, payDate);
+  const fix: Purchase = {
+    id: `fix-${card.id}-${payDate.slice(0, 7)}`, cardId: card.id, merchant: '직접 맞춘 금액', months: 1, amount: total - spent,
+    at: to < today ? `${to}T23:59` : now,
+  };
+  return savePurchase(clean, fix);
+}
+
 export const savePurchase = (l: Ledger, p: Purchase, noticeId?: string) => edit(l, (b) => ({
   purchases: b.purchases.some((x) => x.id === p.id) ? b.purchases.map((x) => (x.id === p.id ? p : x)) : [...b.purchases, p],
   notices: b.notices.filter((n) => n.id !== noticeId),

@@ -1,4 +1,4 @@
-import { Repeat } from 'lucide-react';
+import { CreditCard, Repeat } from 'lucide-react';
 import type { Day, Entry } from '../types';
 import { useText } from '../lib/text';
 import { Button, Switch } from './ui';
@@ -21,7 +21,7 @@ export function DayView({ day, showBalance, sources, onEdit, onToggle, onAdd }: 
                 <span className={`block truncate ${e.isActive ? '' : 'line-through'} ${e.tidied ? 'italic text-faint' : ''}`}>{e.memo || t(e.type === 'income' ? '수입' : '지출')}</span>
                 {(e.isRecurring || e.tidied || sources.has(e.id)) && (
                   <span className="flex items-center gap-1 text-[13px] text-sub">
-                    {e.isRecurring && <><Repeat className="size-3.5" aria-hidden />{sources.get(e.id) ?? (e.card ? (e.card.estimated ? `예상 · 지금까지 ${won(e.card.spent)}` : '카드로 쓴 금액') : e.dynamic ? '반복' : '반복 (따로 고침)')}</>}
+                    {e.isRecurring && <>{e.recurringId?.startsWith('card-') ? <CreditCard className="size-3.5" aria-hidden /> : <Repeat className="size-3.5" aria-hidden />}{sources.get(e.id) ?? (e.card ? (e.card.estimated ? `예상 · 지금까지 ${won(e.card.spent)}` : '카드로 쓴 금액') : e.recurringId?.startsWith('card-') ? '카드값 (따로 고침)' : e.dynamic ? '반복' : '반복 (따로 고침)')}</>}
                     {!e.isRecurring && sources.get(e.id)}
                     {e.tidied && <span>{(e.isRecurring || sources.has(e.id)) && '· '}정리됨</span>}
                   </span>

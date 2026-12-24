@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { Card, Ledger, Notice, Purchase } from '../types';
-import { shares } from '../lib/billing';
+import { isFix, payDateFor, shares } from '../lib/billing';
 import { outlook } from '../lib/cards';
 import { dateLabel, shortDate, useText } from '../lib/text';
 import { Button } from './ui';
@@ -19,6 +19,10 @@ export function CardPage({ ledger, today, onOpen }: { ledger: Ledger; today: str
     () => (ledger.book?.cards ?? []).map((card) => ({ card, ...outlook(ledger, card, today) })).sort((a, b) => a.date.localeCompare(b.date)),
     [ledger, today],
   );
+  const open = (p: Purchase) => {
+    const card = cards.find((c) => c.id === p.cardId);
+    onOpen(card && isFix(p) ? { kind: 'spent', card, date: payDateFor(card, p.at.slice(0, 10)) } : { kind: 'buy', purchase: p });
+  };
   const names = new Map(cards.map((c) => [c.id, short(c.name)]));
   const recent = useMemo(() => [...purchases].sort((a, b) => b.at.localeCompare(a.at)), [purchases]);
   const groups: [string, Purchase[]][] = [];
@@ -75,10 +79,10 @@ export function CardPage({ ledger, today, onOpen }: { ledger: Ledger; today: str
               const note = p.orphan ? '취소만 받음' : p.canceled ? '취소됨' : [p.foreign, p.months > 1 && `${p.months}개월 할부 · 월 ${won(shares(p)[1])}`].filter(Boolean).join(' · ');
               return (
                 <li key={p.id}>
-                  <button type="button" onClick={() => onOpen({ kind: 'buy', purchase: p })} className="tap flex min-h-15 w-full flex-col justify-center rounded-lg py-2 text-left">
+                  <button type="button" onClick={() => open(p)} className="tap flex min-h-15 w-full flex-col justify-center rounded-lg py-2 text-left">
                     <span className="flex w-full justify-between gap-3">
                       <span className={`truncate ${p.canceled ? 'text-sub line-through' : ''}`}>{p.merchant || t('지출')}</span>
-                      <span className={`shrink-0 ${p.canceled ? 'text-sub line-through' : 'font-semibold text-neg'}`}>{p.foreign && !p.amount ? '금액 모름' : `${p.foreign ? '약 ' : ''}${won(p.amount)}`}</span>
+                      <span className={`shrink-0 ${p.canceled ? 'text-sub line-through' : 'font-semibold text-neg'}`}>{p.foreign && !p.amount ? '금액 모름' : `${p.foreign ? '약 ' : isFix(p) && p.amount > 0 ? '+' : ''}${won(p.amount)}`}</span>
                     </span>
                     <span className="flex w-full flex-wrap justify-between gap-x-3 text-[13px] text-sub">
                       <span className="max-w-full truncate">{names.get(p.cardId)} · {p.at.slice(11)}</span>
@@ -119,7 +123,7 @@ function Bill({ card, date, amount, spent, inCalendar, later, onOpen }: { card: 
           {later && later.spent > 0 && (
             <span className="flex justify-between gap-3 text-[13px] text-sub"><span>그다음 {shortDate(later.date)}</span><span className="shrink-0">지금까지 {won(later.spent)}</span></span>
           )}
-          {!inCalendar && <span className="block text-[13px] text-neg">달력에는 들어가지 않아요</span>}
+          {!inCalendar && <span className="block text-[13px] text-neg">이번 카드값은 달력에서 빠져 있어요</span>}
         </span>
         <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
       </button>

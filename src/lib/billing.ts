@@ -33,7 +33,13 @@ export function shares(p: Pick<Purchase, 'amount' | 'months'>): number[] {
   return Array.from({ length: n }, (_, i) => (i ? each : p.amount - each * (n - 1)));
 }
 
+/** 사용자가 '지금까지 쓴 금액'을 고친 차이. 음수일 수도 있다 */
+export const isFix = (p: Pick<Purchase, 'id'>) => p.id.startsWith('fix-');
+/** 달력에서 카드값이 쓰는 반복 id */
+export const cardRuleId = (cardId: string) => `card-${cardId}`;
+
 export type Totals = Map<string, number>;
+const FIXED = '|fixed';
 const slot = (cardId: string, payDate: string) => `${cardId}|${payDate.slice(0, 7)}`;
 
 /** 카드별, 결제하는 달별 합계 */
@@ -44,6 +50,7 @@ export function billTotals(book?: CardBook): Totals {
     const card = cards.get(p.cardId);
     if (!card || p.canceled) continue;
     const first = payDateFor(card, p.at.slice(0, 10));
+    if (isFix(p)) totals.set(slot(card.id, first) + FIXED, 1);
     shares(p).forEach((amount, i) => {
       const k = slot(card.id, inMonth(first, i, card.payDay));
       totals.set(k, (totals.get(k) ?? 0) + amount);
@@ -60,8 +67,10 @@ export function billFor(card: Card, payDate: string, expected: number, totals: T
   const spent = totals.get(slot(card.id, payDate)) ?? 0;
   const { from, to } = periodOf(card, payDate);
   const closed = to < now;
-  const complete = card.since <= from;
-  const sure = closed && complete && spent > 0;
+  // 직접 고친 금액은 빠진 것이 없다고 본다
+  const fixed = totals.has(slot(card.id, payDate) + FIXED);
+  const complete = fixed || card.since <= from;
+  const sure = closed && complete && (fixed || spent > 0);
   const amount = sure ? spent : Math.max(expected, spent);
   return { spent, amount, closed, complete, estimated: amount !== spent };
 }

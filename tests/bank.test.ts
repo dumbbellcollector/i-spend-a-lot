@@ -22,11 +22,10 @@ const ledger = (more: Partial<Ledger> = {}): Ledger => ({
   rules: [
     { id: 'pay', type: 'income', amount: 3_000_000, memo: '월급', startDate: '2026-06-25', frequency: 'monthly' },
     { id: 'rent', type: 'expense', amount: 650_000, memo: '월세', startDate: '2026-06-26', frequency: 'monthly' },
-    { id: 'hd', type: 'expense', amount: 300_000, memo: '현대카드', startDate: '2026-06-25', frequency: 'monthly' },
   ],
   book: {
     key: 'k', purchases: [], notices: [], banks: [{ id: 'bank-kb' }, { id: 'bank-toss' }],
-    cards: [{ id: 'hyundai', name: '현대카드', payDay: 25, closeDay: 13, ruleIds: ['hd'], since: T }],
+    cards: [{ id: 'hyundai', name: '현대카드', payDay: 25, closeDay: 13, ruleIds: [], since: T, expected: 300_000, start: T }],
   },
   ...more,
 });

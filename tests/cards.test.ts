@@ -86,13 +86,12 @@ test('카드사 표에서 확인한 마감일', () => {
 // ---------- 장부 ----------
 
 const T = '2026-12-24';
-const card: Card = { id: 'hyundai', name: '현대카드', payDay: 25, closeDay: 13, ruleIds: ['r'], since: '2026-11-01' };
+const card: Card = { id: 'hyundai', name: '현대카드', payDay: 25, closeDay: 13, ruleIds: [], since: '2026-11-01', expected: 300_000, start: T };
 const buy = (id: string, at: string, amount: number, more: Partial<Purchase> = {}): Purchase =>
   ({ id, cardId: 'hyundai', at: `${at}T12:00`, merchant: id, amount, months: 1, ...more });
 const ledger = (purchases: Purchase[] = []): Ledger => ({
   ...L.emptyLedger(T),
   anchor: { date: T, balance: 1_000_000, settled: [] },
-  rules: [{ id: 'r', type: 'expense', amount: 300_000, memo: '현대카드', startDate: '2026-06-25', frequency: 'monthly' }],
   book: { key: 'k', cards: [card], purchases, notices: [] },
 });
 const billOn = (l: Ledger, day: string, now = T) => L.computeDays(l, day, day, now).get(day)!.entries.find((e) => e.memo === '현대카드')?.amount;
@@ -129,13 +128,6 @@ test('카드값을 손으로 고치면 그 금액이 이긴다', () => {
   assert.equal(billOn(l, '2027-01-25', '2027-01-20'), 512_340);
 });
 
-test("'이후 모두' 고쳐서 규칙이 나뉘어도 카드와 이어져 있다", () => {
-  let l = ledger([buy('a', '2027-01-20', 500_000)]);
-  l = L.changeRule(l, 'r', '2027-02-25', { ...l.rules[0], amount: 200_000, startDate: '2027-02-25' });
-  assert.equal(billOn(l, '2027-02-25'), 500_000);
-  assert.equal(billOn(l, '2027-03-25'), 200_000);
-});
-
 const row = (id: string, message: string, received = '2026-12-24T03:00:00Z', fx: number | null = null): C.InboxRow =>
   ({ id, card: 'hyundai', message: clean(message), fx, received_at: received });
 const APPROVE = '쿠팡\n13,500원 · 일반승인\n홍길동 님, 현대 네이버 승인 일시불, 12/24 1:31\n누적480,127원';
@@ -170,16 +162,81 @@ test('해외 결제는 어림값, 읽지 못한 알림은 남기고, 거절은 �
   assert.deepEqual(l.book!.notices.map((n) => n.text), ['현대카드 이용 안내 결제 30만원']);
 });
 
-test('카드 저장: 있던 카드값에 잇고, 결제일을 바꾸면 달력도 옮겨진다', () => {
-  const blank = { ...ledger(), book: undefined };
-  const linked = C.saveCard(blank, { ...card, ruleIds: [] }, 'r', 300_000, T);
-  assert.deepEqual([linked.rules, linked.book!.cards[0].ruleIds], [blank.rules, ['r']]);
-  const moved = C.saveCard(linked, { ...linked.book!.cards[0], payDay: 15, closeDay: 3 }, 'r', 300_000, T);
-  const dates = [...L.computeDays(moved, T, '2027-02-28', T).values()].flatMap((d) => d.entries).map((e) => e.date);
-  assert.deepEqual(dates, ['2027-01-15', '2027-02-15']);
-  assert.equal(C.cardRule(moved, moved.book!.cards[0], T)!.next, '2027-01-15');
-  const fresh = C.saveCard({ ...blank, rules: [] }, { ...card, ruleIds: [] }, null, 100_000, T);
-  assert.deepEqual([fresh.rules.length, fresh.rules[0].startDate, fresh.rules[0].amount], [1, '2026-12-25', 100_000]);
+// 카드가 반복 내역에 이어져 있던 2.4.0까지의 모습
+const oldStyle = (): Ledger => ({
+  ...ledger(),
+  rules: [{ id: 'r', type: 'expense', amount: 300_000, memo: '현대카드값', startDate: '2026-06-25', frequency: 'monthly' }],
+  book: { key: 'k', cards: [{ id: 'hyundai', name: '현대카드', payDay: 25, closeDay: 13, ruleIds: ['r'], since: '2026-11-01' }], purchases: [], notices: [] },
+});
+const entries = (l: Ledger, from: string, to: string) => [...L.computeDays(l, from, to, T).values()].flatMap((d) => d.entries).map((e) => [e.date, e.amount]);
+
+test('예전 반복 카드값은 카드로 옮겨지고 지난 기록과 잔고가 그대로다', () => {
+  const old = oldStyle();
+  old.anchor = { ...old.anchor, date: '2026-12-25', settled: ['dynamic-r-2026-12-25'] };
+  const l = L.adoptCards(old);
+  assert.deepEqual([l.rules[0].endDate, l.book!.cards[0].expected, l.anchor.settled], ['2026-12-24', 300_000, ['dynamic-card-hyundai-2026-12-25']]);
+  assert.deepEqual(entries(l, '2026-10-01', '2027-02-28').map((e) => e[0]), ['2026-10-25', '2026-11-25', '2026-12-25', '2027-01-25', '2027-02-25']);
+  assert.equal(L.balanceOn(l, '2027-01-31', T), 700_000);
+  assert.equal(L.adoptCards(l), l);
+  assert.ok(L.same(decodeRow(encodeRow('u', l, T), T), l));
+});
+
+test('사용자가 반복 카드값을 먼저 지웠어도 쓴 돈은 달력에 나온다', () => {
+  const old = oldStyle();
+  old.rules = [];
+  old.book!.purchases = [buy('a', '2026-12-15', 40_000)];
+  assert.deepEqual(entries(L.adoptCards(old), T, '2027-02-28'), [['2027-01-25', 40_000]]);
+});
+
+test('카드 저장: 반복 카드값을 넘겨받고, 결제일을 바꾸면 달력도 옮겨진다', () => {
+  const blank = { ...oldStyle(), book: undefined };
+  const linked = C.saveCard(blank, { ...card, start: undefined }, 'r', T);
+  assert.deepEqual(entries(linked, T, '2027-01-31'), [['2026-12-25', 300_000], ['2027-01-25', 300_000]]);
+  const moved = C.saveCard(linked, { ...linked.book!.cards[0], payDay: 15, closeDay: 3 }, null, T);
+  assert.deepEqual(entries(moved, T, '2027-02-28').map((e) => e[0]), ['2027-01-15', '2027-02-15']);
+  assert.equal(C.outlook(moved, moved.book!.cards[0], T).date, '2027-01-15');
+  const other = C.saveCard(L.editEntry(blank, L.computeDays(blank, '2027-01-25', '2027-01-25', T).get('2027-01-25')!.entries[0], { type: 'expense', amount: 1, memo: '', date: '2027-01-25' }), { ...card, payDay: 15, closeDay: 3 }, 'r', T);
+  assert.deepEqual(entries(other, '2027-01-01', '2027-01-31'), [['2027-01-15', 300_000]]);
+});
+
+test('카드 설정을 바꾸거나 지워도 지난 카드값은 남는다', () => {
+  const l = ledger();
+  l.anchor = { ...l.anchor, date: '2027-02-01' };
+  const now = '2027-02-10';
+  for (const next of [C.saveCard(l, { ...card, expected: 1 }, null, now), C.removeCard(l, card.id, now)]) {
+    assert.deepEqual(entries(next, '2026-12-01', '2027-02-10'), [['2026-12-25', 300_000], ['2027-01-25', 300_000]]);
+  }
+  assert.deepEqual(entries(C.removeCard(l, card.id, now), now, '2027-04-30'), []);
+});
+
+test('쓴 금액을 고치면 그 금액이 되고, 이후 결제는 계속 더해진다', () => {
+  const pay = '2027-01-25';
+  const at = `${T}T18:00`;
+  let l = C.fixSpent(ledger([buy('a', '2026-12-15', 400_000)]), card, pay, 520_000, at);
+  assert.equal(billOn(l, pay), 520_000);
+  l = C.savePurchase(l, buy('b', '2026-12-26', 30_000));
+  assert.equal(billOn(l, pay), 550_000);
+  l = C.fixSpent(l, card, pay, 100_000, '2026-12-27T10:00');
+  assert.deepEqual([C.fixFor(l, card, pay)!.amount, l.book!.purchases.length], [-330_000, 3], '다시 고쳐도 고친 줄은 하나');
+  assert.equal(billOn(l, pay, '2027-01-20'), 100_000, '마감 뒤에는 예상보다 작아도 그대로');
+  assert.equal(billOn(l, '2027-02-25'), 300_000, '다음 달은 그대로');
+  assert.equal(billOn(C.fixSpent(l, card, pay, null, at), pay), 430_000);
+});
+
+test('이미 마감된 카드값도 고칠 수 있고, 달력에서 따로 고친 것보다 나중 것이 이긴다', () => {
+  const day = '2026-12-25';
+  const base = ledger([buy('tv', '2026-11-20', 300_000, { months: 3 })]);
+  const l = C.fixSpent(base, card, day, 180_000, `${T}T18:00`);
+  assert.deepEqual([billOn(l, day), billOn(l, '2027-01-25', '2027-01-20')], [180_000, 100_000]);
+  const e = L.computeDays(base, day, day, T).get(day)!.entries[0];
+  const edited = L.editEntry(base, e, { ...e, amount: 7 });
+  assert.deepEqual(entries(C.fixSpent(edited, card, day, 180_000, `${T}T18:00`), day, day), [[day, 180_000]]);
+  assert.deepEqual(entries(C.fixSpent(base, card, day, 0, `${T}T18:00`), day, day), []);
+});
+
+test('고친 금액은 취소 알림의 짝이 되지 않는다', () => {
+  const l = C.receive(C.fixSpent(ledger(), card, '2027-01-25', 13_500, `${T}T10:00`), [row('1', CANCEL)]);
+  assert.equal(C.fixFor(l, card, '2027-01-25')!.canceled, undefined);
 });
 
 test('카드 내용도 클라우드를 오가고 기기 간에 합쳐진다', () => {

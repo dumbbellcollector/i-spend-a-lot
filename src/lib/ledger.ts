@@ -1,6 +1,6 @@
 import { addDays, addMonths, differenceInCalendarDays, format, getDaysInMonth, parseISO } from 'date-fns';
 import type { Anchor, BankItem, Card, CardBook, Day, Entry, Ledger, Notice, Purchase, RecurringException, RecurringTransaction, Transaction } from '../types';
-import { billFor, billTotals } from './billing';
+import { billFor, billTotals, cardRuleId, nextPayDate } from './billing';
 
 export const dayKey = (d: Date) => format(d, 'yyyy-MM-dd');
 export const shift = (day: string, n: number) => dayKey(addDays(parseISO(day), n));
@@ -62,7 +62,9 @@ export function computeDays(l: Ledger, from: string, to: string, now = dayKey(ne
   for (const t of l.transactions) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
   const exceptions = new Map(l.exceptions.map((e) => [`${e.recurringId}|${e.date}`, e]));
 
-  const cardOf = new Map(l.book?.cards.flatMap((c) => c.ruleIds.map((id) => [id, c] as const)));
+  const cardOf = new Map(l.book?.cards.map((c) => [cardRuleId(c.id), c]));
+  const cardRules = (l.book?.cards ?? []).flatMap((c): RecurringTransaction[] => (c.start
+    ? [{ id: cardRuleId(c.id), type: 'expense', amount: c.expected ?? 0, memo: c.name, startDate: nextPayDate(c, c.start), frequency: 'monthly' }] : []));
   const totals = billTotals(l.book);
 
   const result = new Map<string, Day>();
@@ -75,13 +77,14 @@ export function computeDays(l: Ledger, from: string, to: string, now = dayKey(ne
     const entries: Entry[] = manual.map((t) => ({ ...t, dynamic: false, settled: isSettled(t.id), tidied: isTidied(t.id) }));
 
     if (!anchor.clearedThrough || day > anchor.clearedThrough) {
-      for (const r of l.rules) {
+      for (const r of [...l.rules, ...cardRules]) {
         if (!occursOn(r, day)) continue;
         const ex = exceptions.get(`${r.id}|${day}`);
         if (ex?.isDeleted || manual.some((t) => t.recurringId === r.id)) continue;
         const id = dynamicId(r.id, day);
         const card = cardOf.get(r.id);
-        const bill = card && r.type === 'expense' ? billFor(card, day, r.amount, totals, now) : undefined;
+        const bill = card ? billFor(card, day, r.amount, totals, now) : undefined;
+        if (bill?.amount === 0) continue;
         entries.push({
           id, date: day, type: r.type, amount: bill?.amount ?? r.amount, memo: r.memo,
           ...(bill && { card: { spent: bill.spent, estimated: bill.estimated } }),
@@ -226,9 +229,6 @@ export function changeRule(l: Ledger, ruleId: string, from: string, values: Rule
   const mine = (x: { recurringId?: string; date: string }) => x.recurringId === ruleId && x.date >= from;
   return {
     ...l,
-    ...(split && l.book && {
-      book: { ...l.book, cards: l.book.cards.map((c) => (c.ruleIds.includes(ruleId) ? { ...c, ruleIds: [...c.ruleIds, id] } : c)) },
-    }),
     anchor: split ? withSettled(l, dynamicId(ruleId, from), dynamicId(id, from)) : l.anchor,
     rules: split
       ? [...l.rules.map((r) => (r.id === ruleId ? { ...r, endDate: shift(from, -1) } : r)), next]
@@ -259,6 +259,39 @@ export const setBalance = (l: Ledger, today: string, balance: number, settled: s
   ...l,
   anchor: { ...l.anchor, date: today, balance, settled, at: minuteNow() },
 });
+
+// ---------- 카드 ----------
+
+/** 반복 내역이던 카드값을 카드가 넘겨받는다. start 전의 기록은 반복 내역에 그대로 남는다. */
+export function absorbRules(l: Ledger, cardId: string, ruleIds: string[], start: string): Ledger {
+  const to = cardRuleId(cardId);
+  const mine = (x: { recurringId?: string; date: string }) => !!x.recurringId && ruleIds.includes(x.recurringId) && x.date >= start;
+  const last = shift(start, -1);
+  return {
+    ...l,
+    anchor: {
+      ...l.anchor,
+      settled: l.anchor.settled.map((s) => { const r = ruleIds.find((id) => s.startsWith(`dynamic-${id}-`)); return r ? s.replace(`dynamic-${r}-`, `dynamic-${to}-`) : s; }),
+    },
+    rules: l.rules.flatMap((r) => (!ruleIds.includes(r.id) ? [r] : !hasOccurrenceBefore(r, start) ? [] : [{ ...r, endDate: r.endDate && r.endDate < last ? r.endDate : last }])),
+    transactions: l.transactions.map((t) => (mine(t) ? { ...t, recurringId: to } : t)),
+    exceptions: l.exceptions.map((e) => (mine(e) ? { ...e, recurringId: to } : e)),
+  };
+}
+
+/** 예전 방식(반복 내역에 이어진 카드)을 새 방식으로 바꾼다. 어느 기기에서 바꿔도 결과가 같다. */
+export function adoptCards(l: Ledger): Ledger {
+  let next = l;
+  for (const c of l.book?.cards ?? []) {
+    if (c.start) continue;
+    const start = l.anchor.date;
+    const linked = l.rules.filter((r) => c.ruleIds.includes(r.id)).sort((a, b) => a.startDate.localeCompare(b.startDate));
+    next = absorbRules(next, c.id, c.ruleIds, start);
+    const card: Card = { ...c, ruleIds: [], start, expected: linked[linked.length - 1]?.amount ?? 0 };
+    next = { ...next, book: { ...next.book!, cards: next.book!.cards.map((x) => (x.id === c.id ? card : x)) } };
+  }
+  return next;
+}
 
 // ---------- 예전 버전과의 호환 ----------
 
@@ -294,7 +327,7 @@ const pack = {
     JSON.stringify([r.type, r.amount, r.memo, r.startDate, r.endDate ?? '', r.frequency, r.customInterval ?? 0]),
   ex: (e: RecurringException) => JSON.stringify([e.isActive !== false, !!e.isDeleted]),
   anchor: (a: Anchor) => JSON.stringify([a.date, a.balance, [...a.settled].sort(), a.clearedThrough ?? '', a.tidiedThrough ?? '', a.at ?? '']),
-  card: (c: Card) => JSON.stringify([c.name, c.payDay, c.closeDay, c.ruleIds, c.since]),
+  card: (c: Card) => JSON.stringify([c.name, c.payDay, c.closeDay, c.ruleIds, c.since, c.expected ?? '', c.start ?? '']),
   buy: (p: Purchase) => JSON.stringify([p.cardId, p.at, p.merchant, p.amount, p.months, p.foreign ?? '', p.canceled ?? '']),
   notice: (n: Notice) => n.text,
   bank: (i: BankItem) => JSON.stringify([i.pair ?? '', i.ask ?? '']),

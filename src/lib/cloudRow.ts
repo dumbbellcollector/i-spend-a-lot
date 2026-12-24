@@ -1,7 +1,7 @@
 import CryptoJS from 'crypto-js';
 import pako from 'pako';
 import type { Anchor, CardBook, Ledger, RecurringException, RecurringTransaction, Transaction } from '../types';
-import { balanceOn, fromLegacy, legacyNet, normalizeTransactions } from './ledger';
+import { adoptCards, balanceOn, fromLegacy, legacyNet, normalizeTransactions } from './ledger';
 
 /**
  * user_sync 테이블 한 줄과 Ledger를 서로 변환한다.
@@ -104,7 +104,7 @@ export function decodeRow(row: CloudRow, today: string): Ledger {
   const cards = row.cards_enc ? { book: unsqueeze(dec(row.cards_enc)) } : {};
 
   // 기준점이 없거나, 예전 앱에서 기초 자산을 바꿨으면 예전 방식의 값을 믿는다
-  if (!meta || meta.legacy !== initial) return fromLegacy(initial, { transactions, rules, exceptions, ...cards }, today);
+  if (!meta || meta.legacy !== initial) return adoptCards(fromLegacy(initial, { transactions, rules, exceptions, ...cards }, today));
   const { legacy: _, ...anchor } = meta;
-  return { anchor, transactions: normalizeTransactions(transactions), rules, exceptions, ...cards };
+  return adoptCards({ anchor, transactions: normalizeTransactions(transactions), rules, exceptions, ...cards });
 }

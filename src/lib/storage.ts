@@ -1,6 +1,6 @@
 import pako from 'pako';
 import type { Ledger } from '../types';
-import { emptyLedger, fromLegacy, same } from './ledger';
+import { adoptCards, emptyLedger, fromLegacy, same } from './ledger';
 import { parseLegacyJson, parseLegacyText, type LegacyData } from './legacyImport';
 
 const LEDGER = 'bc_ledger';
@@ -21,7 +21,11 @@ const read = <T,>(key: string): T | null => {
 
 export function loadLedger(today: string): Ledger {
   const saved = read<Ledger>(LEDGER);
-  if (saved?.anchor) return saved;
+  if (saved?.anchor) {
+    const adopted = adoptCards(saved);
+    if (adopted !== saved) addBackup(saved, '카드값을 카드 탭으로 옮기기 전');
+    return adopted;
+  }
   const transactions = read<any[]>(OLD[1]) ?? [];
   const rules = read<any[]>(OLD[2]) ?? [];
   // 예전 앱의 기본값(100만원)만 있고 내역이 없으면 빈 상태로 본다
@@ -38,7 +42,7 @@ export interface SyncBase {
 }
 export const loadBase = (userId: string) => {
   const base = read<SyncBase>(BASE);
-  return base?.userId === userId ? base.ledger : null;
+  return base?.userId === userId ? adoptCards(base.ledger) : null;
 };
 export const saveBase = (userId: string, ledger: Ledger) => localStorage.setItem(BASE, JSON.stringify({ userId, ledger }));
 
@@ -83,7 +87,7 @@ export function importText(raw: string, today: string): Ledger {
   if (inflated.startsWith('v4|')) {
     const l = JSON.parse(inflated.slice(3)) as Ledger;
     if (!l.anchor || !Array.isArray(l.transactions) || !Array.isArray(l.rules) || !Array.isArray(l.exceptions)) throw new Error('bad v4');
-    return l;
+    return adoptCards(l);
   }
   const d: LegacyData = parseLegacyText(inflated) ?? parseLegacyJson(text);
   return fromLegacy(d.initialBalance, { transactions: d.transactions, rules: d.recurringTransactions, exceptions: d.recurringExceptions }, today);

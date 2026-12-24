@@ -51,8 +51,12 @@ export interface Card {
   payDay: number; // 1~28
   /** 이날까지 쓴 돈이 바로 다음 결제일에 나간다. 31은 말일 */
   closeDay: number;
-  /** 달력에 카드값을 넣는 반복 내역. '이후 모두'를 고치면 규칙이 나뉘므로 여러 개일 수 있다 */
+  /** 예전에는 반복 내역이 카드값을 달력에 넣었다. adoptCards가 옮긴 뒤에는 비어 있다 */
   ruleIds: string[];
+  /** 한 달 예상 금액 */
+  expected?: number;
+  /** 이날부터 카드가 직접 달력에 카드값을 넣는다 */
+  start?: string;
   /** 기록을 시작한 날. 그 전에 시작한 이용 기간은 일부만 기록돼 있다 */
   since: string;
 }

@@ -39,7 +39,8 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
   const [endDate, setEndDate] = useState(rule?.endDate ?? '');
 
   const series = !!rule && scope === 'all';
-  const showRepeat = !rule || series;
+  const isCard = !!entry?.recurringId?.startsWith('card-');
+  const showRepeat = !isCard && (!rule || series);
   const badEnd = showRepeat && repeat !== 'none' && !!endDate && endDate < date;
   const valid = !!amount && !!date && !badEnd;
 
@@ -84,16 +85,11 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
     >
       <form id="entry-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
         {entry && rule && (
-          <Segmented label="바꿀 범위" value={scope} onChange={(v) => {
-              setScope(v);
-              setDate(from);
-              // 카드값은 쓴 금액에 따라 달라진다. '이후 모두'에서 고치는 것은 반복 내역의 예상 금액이다
-              if (entry.card && amount === (v === 'all' ? entry.amount : rule.amount)) setAmount(v === 'all' ? rule.amount : entry.amount);
-            }}
+          <Segmented label="바꿀 범위" value={scope} onChange={(v) => { setScope(v); setDate(from); }}
             options={[{ value: 'one', label: `이번만 (${shortDate(from)})` }, { value: 'all', label: '이후 모두' }]} />
         )}
         {entry?.card && (
-          <p className="text-sm text-sub">{scope === 'all' ? '쓴 금액을 아직 모를 때 넣는 예상 금액이에요' : `카드 탭에 모인 금액은 ${won(entry.card.spent)}이에요. 여기서 고치면 이번 달은 고친 금액을 써요`}</p>
+          <p className="text-sm text-sub">카드 탭에 모인 금액은 {won(entry.card.spent)}이에요. 여기서 고치면 이번 결제일은 고친 금액을 쓰고, 이후에 쓴 돈은 더해지지 않아요. 쓴 금액이 빠졌다면 카드 탭에서 고치세요</p>
         )}
         {!source && (
           <Segmented<TransactionType> label="구분" value={type} onChange={setType} options={[{ value: 'expense', label: t('지출') }, { value: 'income', label: t('수입') }]} />
@@ -120,7 +116,7 @@ export function EntrySheet({ editing, ledger, showBalance, onClose, onSave }: {
         {effect && effect.after === null && <p className="text-sm text-sub">정리한 날짜라서 앞으로의 잔고에는 영향이 없어요</p>}
 
         <label className="block text-sm text-sub">{t('내용')}
-          <input value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 신한카드" autoComplete="off" enterKeyHint="done" className={`${inputClass} mt-1`} />
+          <input value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 월세" autoComplete="off" enterKeyHint="done" className={`${inputClass} mt-1`} />
         </label>
         <label className="block text-sm text-sub">{series ? '다음 날짜' : t('날짜')}
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={`${inputClass} mt-1`} />

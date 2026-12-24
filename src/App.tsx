@@ -13,7 +13,7 @@ import { useCloud } from './lib/useCloud';
 import { Calendar, type CalendarHandle } from './components/Calendar';
 import { BankCheckSheet } from './components/BankCheckSheet';
 import { CardPage } from './components/CardPage';
-import { CardSheet, GuideSheet, PurchaseSheet, type CardPanel } from './components/CardSheets';
+import { CardSheet, GuideSheet, PurchaseSheet, SpentSheet, type CardPanel } from './components/CardSheets';
 import { DayView } from './components/DayView';
 import { EntrySheet, type Editing } from './components/EntrySheet';
 import { RecurringPage } from './components/RecurringPage';
@@ -171,7 +171,8 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     addBackup(store.get(), reason);
     // 예전 상태로 돌아가도 단축어에 넣어 둔 주소는 계속 쓸 수 있어야 한다
     const key = store.get().book?.key;
-    commit(key && !L.isEmpty(next) ? setKey(next, key) : next, message);
+    const adopted = L.adoptCards(next);
+    commit(key && !L.isEmpty(adopted) ? setKey(adopted, key) : adopted, message);
   };
   // 되돌리는 사이 다른 기기에서 들어온 변경은 살린다
   const undo = () => {
@@ -363,10 +364,15 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
       )}</Presence>
       <Presence>{panel?.kind === 'card' && (
         <CardSheet card={panel.card} ledger={ledger} today={today} onClose={() => setPanel(null)} onGuide={(cardId) => setPanel({ kind: 'guide', cardId })}
+          onSpent={(date) => setPanel({ kind: 'spent', card: panel.card!, date })}
           onSave={(next, message, cardId) => { commit(next, message); setPanel(cardId ? { kind: 'guide', cardId } : null); }} />
       )}</Presence>
       <Presence>{panel?.kind === 'buy' && (
         <PurchaseSheet purchase={panel.purchase} notice={panel.notice} ledger={ledger} today={today} onClose={() => setPanel(null)}
+          onSave={(next, message) => { commit(next, message); setPanel(null); }} />
+      )}</Presence>
+      <Presence>{panel?.kind === 'spent' && (
+        <SpentSheet card={panel.card} date={panel.date} ledger={ledger} today={today} onClose={() => setPanel(null)}
           onSave={(next, message) => { commit(next, message); setPanel(null); }} />
       )}</Presence>
       <Presence>{guided && (
