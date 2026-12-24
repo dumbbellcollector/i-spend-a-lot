@@ -1,26 +1,17 @@
 import { createContext, Fragment, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 /*
- * 앱의 모든 움직임이 쓰는 스프링. 여기서 한 번 계산해 CSS 변수로도 내보낸다.
- * duration은 느껴지는 길이(초), bounce는 튕기는 정도(0이면 튕기지 않는다). SwiftUI의 .spring(duration:bounce:)과 같은 뜻이다.
+ * 앱의 모든 움직임이 쓰는 스프링. CSS 변수로도 내보낸다.
+ * 아이폰은 transform, scale, translate, opacity만 움직이는 애니메이션을 따로 120Hz로 돌려준다. 그 밖의 것은 60Hz다.
+ * linear() 곡선은 최신 사파리 전에는 여기서 빠지므로, 실제 스프링을 베지어 곡선으로 옮겨 쓴다.
  */
-function spring(duration: number, bounce: number) {
-  const w = (2 * Math.PI) / duration;
-  const z = 1 - bounce;
-  const wd = w * Math.sqrt(1 - z * z);
-  const at = (t: number) => 1 - Math.exp(-z * w * t) * (z < 1 ? Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t) : 1 + w * t);
-  const total = (z < 1 ? 7 : 9.2) / (z * w);
-  const points = Array.from({ length: 41 }, (_, i) => (i === 40 ? 1 : at((total * i) / 40)).toFixed(4));
-  const smooth = CSS.supports('transition-timing-function', 'linear(0, 1)');
-  return { duration: Math.round(total * 1000), easing: smooth ? `linear(${points.join()})` : 'cubic-bezier(0.2, 0.9, 0.25, 1)' };
-}
 export const SPRINGS = {
-  /** 화면과 시트: 튕기지 않고 미끄러져 멈춘다 */
-  smooth: spring(0.42, 0),
-  /** 시트가 열릴 때, 스위치와 선택 막대 */
-  snappy: spring(0.36, 0.16),
-  /** 눌렀다 뗀 버튼 */
-  bouncy: spring(0.38, 0.38),
+  /** 화면과 시트: 튕기지 않고 미끄러져 멈춘다 (0.42초, bounce 0) */
+  smooth: { duration: 560, easing: 'cubic-bezier(0.255, 0.355, 0.113, 1.055)' },
+  /** 시트가 열릴 때, 스위치와 선택 막대 (0.36초, bounce 0.16) */
+  snappy: { duration: 300, easing: 'cubic-bezier(0.226, 0.067, 0.318, 1.011)' },
+  /** 눌렀다 뗀 버튼 (0.38초, bounce 0.38) */
+  bouncy: { duration: 400, easing: 'cubic-bezier(0.343, 0.46, 0.148, 1.349)' },
 };
 for (const [name, s] of Object.entries(SPRINGS)) {
   document.documentElement.style.setProperty(`--${name}`, s.easing);

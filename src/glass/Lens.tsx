@@ -64,21 +64,19 @@ void main() {
   vec2 n = outward(p, b, r);
   vec2 move = -n * shift(inside, min(u_bezel, min(b.x, b.y)), u_depth);
 
-  float pill = 0.0; float pillEdge = 0.0;
+  // 렌즈의 색과 테두리는 CSS(.tab-pill)가 120Hz로 옮기고, 여기서는 뒤 화면만 꺾는다
   if (u_pill.z > 0.0) {
     vec2 q = p - u_pill.xy;
     float pr = min(u_pill.z, u_pill.w);
     float pd = sdRoundRect(q, u_pill.zw, pr);
-    pill = 1.0 - smoothstep(-0.5, 0.5, pd);
+    float pill = 1.0 - smoothstep(-0.5, 0.5, pd);
     move += -outward(q, u_pill.zw, pr) * shift(-pd, 12.0, u_depth * 0.6) * pill;
-    pillEdge = pill * (1.0 - smoothstep(0.0, 1.6, -pd)) ;
   }
 
   vec3 c = vec3(page(p + move * 1.22).r, page(p + move * 1.11).g, page(p + move).b);
   float luma = dot(c, vec3(0.299, 0.587, 0.114));
   c = max(mix(vec3(luma), c, 1.5), 0.0);
   c = mix(c, u_tint.rgb, u_tint.a);
-  c = mix(c, u_dark > 0.5 ? vec3(1.0) : vec3(0.32, 0.36, 0.46), pill * (u_dark > 0.5 ? 0.13 : 0.12));
 
   // 빛은 왼쪽 위에서 온다. 맞은편 모서리에도 속으로 지나온 빛이 맺힌다.
   float facing = dot(n, normalize(vec2(-0.55, -0.83)));
@@ -90,7 +88,6 @@ void main() {
   c = mix(c, vec3(0.25, 0.25, 0.3), u_dark > 0.5 ? 0.0 : rim * 0.4 * (1.0 - 0.55 * light));
   c += rim * light * (u_dark > 0.5 ? 0.6 : 0.25) + rim * (u_dark > 0.5 ? 0.14 : 0.0);
   c += glow * glow * light * (u_dark > 0.5 ? 0.12 : 0.06);
-  c += pillEdge * (u_dark > 0.5 ? 0.16 : 0.4);
   o = vec4(clamp(c, 0.0, 1.0) * cover, cover);
 }`;
 

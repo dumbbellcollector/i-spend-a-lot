@@ -9,6 +9,7 @@
   --accent: #0a55cc; --accent-soft: rgb(10 98 230 / 0.16); --on-accent: #ffffff;
   --neg: #c0182a; --neg-soft: #fde9ea; --on-neg: #ffffff;
   --glass: rgb(255 255 255 / 0.5); --glass-thick: rgb(250 251 254 / 0.72);
+  --lens: rgb(82 92 117 / 0.12); --lens-edge: rgb(255 255 255 / 0.65);
   --glass-edge: rgb(255 255 255 / 0.95); --glass-shade: rgb(20 24 40 / 0.14); --glass-rim: rgb(20 24 40 / 0.07);
 }
 :root.dark {
@@ -18,6 +19,7 @@
   --accent: #69a9ff; --accent-soft: rgb(105 169 255 / 0.24); --on-accent: #041a3c;
   --neg: #ff8088; --neg-soft: #3a1519; --on-neg: #3a0408;
   --glass: rgb(44 47 58 / 0.5); --glass-thick: rgb(28 30 37 / 0.74);
+  --lens: rgb(255 255 255 / 0.13); --lens-edge: rgb(255 255 255 / 0.14);
   --glass-edge: rgb(255 255 255 / 0.22); --glass-shade: rgb(0 0 0 / 0.5); --glass-rim: rgb(255 255 255 / 0.08);
 }
 
@@ -135,8 +137,8 @@ dialog.sheet::backdrop { background: transparent; }
 [data-leaving] > * { overflow: hidden !important; }
 /* 고른 탭으로 미끄러져 가는 작은 렌즈. */
 .tab-pill {
+  background: var(--lens); box-shadow: inset 0 0 0 1px var(--lens-edge);
   translate: calc(var(--i) * (100% + 0.5rem)) 0;
   transition: translate var(--snappy-t) var(--snappy);
   @variant lg { translate: 0 calc(var(--i) * (100% + 0.25rem)); }
 }
-:not([data-lens]) > .tab-pill { background: var(--fill); }
