@@ -125,6 +125,22 @@ export function useCloud(store: Store) {
     setConflict(null);
   };
 
+  /** 계정과 클라우드의 내역을 완전히 지운다. 실패하면 아무것도 지우지 않고 false */
+  const deleteAccount = async (): Promise<boolean> => {
+    if (!db || !userId) return false;
+    while (running.current) await running.current;
+    const { error } = await db.rpc('delete_my_account');
+    if (error) {
+      console.error('delete account failed', error);
+      return false;
+    }
+    await db.auth.signOut({ scope: 'local' });
+    setUser(null);
+    setStatus('idle');
+    setConflict(null);
+    return true;
+  };
+
   /** 처음 연결할 때 어느 쪽을 쓸지 고른다. 고르지 않은 쪽은 백업에 남는다. */
   const resolveConflict = (keep: 'cloud' | 'local') => {
     if (!conflict || !userId) return;
@@ -139,6 +155,6 @@ export function useCloud(store: Store) {
     sync();
   };
 
-  return { available: !!db, user, status, conflict, sync, signIn, signOut, resolveConflict, dismissConflict: () => setConflict(null) };
+  return { available: !!db, user, status, conflict, sync, signIn, signOut, deleteAccount, resolveConflict, dismissConflict: () => setConflict(null) };
 }
 export type Cloud = ReturnType<typeof useCloud>;

@@ -6,3 +6,18 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# 열쇠와 개인정보. 이 저장소는 공개다
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+.vercel/
+supabase/.temp/
+*.dump
+*.csv

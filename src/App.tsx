@@ -176,6 +176,11 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const clearDevice = (userId?: string) => {
+    store.set(L.emptyLedger(today));
+    wipeLocal(userId);
+    setToast(null);
+  };
   const signOut = async () => {
     const saved = await cloud.sync();
     const question = saved
@@ -184,9 +189,13 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
     if (!window.confirm(question)) return;
     const id = cloud.user?.id;
     await cloud.signOut();
-    store.set(L.emptyLedger(today));
-    wipeLocal(id);
-    setToast(null);
+    clearDevice(id);
+  };
+  const deleteAccount = async () => {
+    const id = cloud.user?.id;
+    if (!(await cloud.deleteAccount())) return false;
+    clearDevice(id);
+    return true;
   };
 
   const select = useCallback((day: string) => {
@@ -285,7 +294,7 @@ function Main({ onEasterEgg }: { onEasterEgg: () => void }) {
                 onEdit={(rule, from) => setEditing({ mode: 'rule', rule, from })} />
             ) : (
               <SettingsPage ledger={ledger} today={today} cloud={cloud} theme={theme} onTheme={setTheme} showBalance={showBalance} onToggleBalance={toggleBalance}
-                onTidy={() => setTidyOpen('tidy')} onSignOut={signOut} onReplace={replace} />
+                onTidy={() => setTidyOpen('tidy')} onSignOut={signOut} onDeleteAccount={deleteAccount} onReplace={replace} />
             )}
           </div>
         )}</Screens>

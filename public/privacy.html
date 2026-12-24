@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>개인정보 처리방침 · R1CH</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <style>
+    :root { color-scheme: light dark; --ink: #0b0c10; --sub: #494d5b; --line: rgb(60 64 80 / .15); --accent: #0a55cc; --page: #fff; }
+    @media (prefers-color-scheme: dark) { :root { --ink: #f5f6fa; --sub: #adb2c0; --line: rgb(200 205 225 / .18); --accent: #69a9ff; --page: #000; } }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+    main { max-width: 40rem; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 20px calc(64px + env(safe-area-inset-bottom)); }
+    a { color: var(--accent); }
+    .back { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+    h1 { font-size: 32px; line-height: 1.2; letter-spacing: -.02em; margin: 12px 0 8px; }
+    h2 { font-size: 20px; margin: 36px 0 8px; }
+    p, ul { margin: 8px 0; } ul { padding-left: 20px; } li { margin: 6px 0; }
+    .sub { color: var(--sub); font-size: 15px; }
+    dl { margin: 8px 0; } dt { font-weight: 600; padding-top: 12px; border-top: 1px solid var(--line); margin-top: 12px; } dd { margin: 2px 0 0; color: var(--sub); }
+    section[lang=en] { margin-top: 48px; border-top: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">‹ R1CH로 돌아가기</a>
+  <h1>개인정보 처리방침</h1>
+  <p class="sub">시행일 2026년 12월 24일</p>
+  <p>R1CH는 앞으로 오갈 돈을 달력에 적어 두고 예상 잔고를 보는 앱입니다. 광고와 방문 추적 도구가 없고, 개인정보를 팔지 않으며, 입력한 내역을 AI 학습에 쓰지 않습니다.</p>
+
+  <h2>1. 어떤 정보를 왜 다루나요</h2>
+  <dl>
+    <dt>로그인하지 않을 때</dt>
+    <dd>입력한 내역은 쓰고 있는 기기의 브라우저에만 저장되고, 운영자에게 전송되지 않습니다.</dd>
+    <dt>Google로 로그인할 때</dt>
+    <dd>Google에서 이메일 주소, 이름, 프로필 사진 주소, 계정 식별 번호를 받습니다. 본인을 확인하고 기기 사이에 내역을 맞추는 데 씁니다. Google 비밀번호는 받지 않습니다.</dd>
+    <dt>로그인한 뒤 입력한 내역</dt>
+    <dd>날짜, 금액, 내용, 반복 설정, 잔고를 저장합니다. 여러 기기에서 같은 내역을 보여주는 데 씁니다. 은행이나 카드 계정에는 연결하지 않습니다.</dd>
+    <dt>자동으로 생기는 접속 기록</dt>
+    <dd>아래 업체의 서버에 IP 주소, 접속 시각, 브라우저 종류가 남을 수 있습니다. 장애 대응과 보안에 씁니다.</dd>
+  </dl>
+
+  <h2>2. 얼마나 보관하나요</h2>
+  <ul>
+    <li>계정과 클라우드의 내역은 탈퇴할 때까지 보관하고, 탈퇴하면 바로 데이터베이스에서 지웁니다.</li>
+    <li>기기에 저장된 내역은 로그아웃하거나 탈퇴할 때, 또는 브라우저 데이터를 지울 때 그 기기에서 지워집니다.</li>
+    <li>접속 기록은 아래 업체가 정한 기간이 지나면 지워집니다.</li>
+  </ul>
+
+  <h2>3. 누구에게 맡기나요</h2>
+  <p>앱을 운영하려고 아래 업체의 서비스를 쓰며, 이 밖의 곳에 개인정보를 제공하지 않습니다. 법에 따라 요구받은 경우는 예외입니다.</p>
+  <dl>
+    <dt>Supabase</dt>
+    <dd>로그인 처리, 계정 정보와 내역 저장 · <a href="https://supabase.com/privacy">개인정보 안내</a></dd>
+    <dt>Vercel</dt>
+    <dd>웹사이트 제공 · <a href="https://vercel.com/legal/privacy-policy">개인정보 안내</a></dd>
+    <dt>Google</dt>
+    <dd>Google 계정으로 본인 확인 · <a href="https://policies.google.com/privacy">개인정보 안내</a></dd>
+  </dl>
+  <p>세 곳 모두 해외 업체라 정보가 한국 밖에서 처리될 수 있습니다. 앱을 열거나 로그인하고 저장할 때 암호화된 통신으로 전송됩니다. 원하지 않으면 로그인하지 않고 기기에만 저장해서 쓸 수 있습니다.</p>
+
+  <h2>4. 어떻게 보호하나요</h2>
+  <ul>
+    <li>모든 통신을 암호화합니다(HTTPS).</li>
+    <li>로그인한 사람은 자기 내역만 읽고 고칠 수 있도록 데이터베이스가 직접 막습니다.</li>
+    <li>데이터베이스 관리 권한은 운영자에게만 있습니다. 운영자는 기술적으로 내역에 접근할 수 있지만, 장애를 고치거나 이용자가 요청한 경우가 아니면 보지 않습니다.</li>
+  </ul>
+
+  <h2>5. 내 정보에 대한 권리</h2>
+  <ul>
+    <li><b>보기와 고치기</b>: 앱에서 바로 할 수 있습니다.</li>
+    <li><b>가져가기</b>: 설정 → 데이터 → 내보내기</li>
+    <li><b>내역만 지우기</b>: 설정 → 데이터 → 전체 삭제</li>
+    <li><b>계정까지 지우기</b>: 설정 → 동기화 → 탈퇴</li>
+  </ul>
+  <p>앱에서 하기 어려우면 아래로 요청해 주세요.</p>
+
+  <h2>6. 쿠키</h2>
+  <p>광고나 추적용 쿠키를 쓰지 않습니다. 로그인 상태와 화면 설정, 내역은 브라우저 저장소에 보관합니다.</p>
+
+  <h2>7. 문의</h2>
+  <p>개인정보 보호 담당은 운영자 dumbbellcollector입니다. <a href="https://github.com/dumbbellcollector/i-spend-a-lot/issues">GitHub 문의 게시판</a>에 남겨 주세요. 누구나 볼 수 있는 곳이니 이메일이나 금액 같은 개인정보는 적지 마세요.</p>
+  <p>도움이 더 필요하면 개인정보침해신고센터(<a href="https://privacy.kisa.or.kr">privacy.kisa.or.kr</a>, 국번 없이 118)에 상담할 수 있습니다.</p>
+
+  <h2>8. 바뀌면 알려드려요</h2>
+  <p>내용이 바뀌면 이 페이지에 시행일과 함께 올립니다. 이전 내용은 <a href="https://github.com/dumbbellcollector/i-spend-a-lot/commits/main/public/privacy.html">변경 기록</a>에서 볼 수 있습니다.</p>
+
+  <section lang="en">
+    <h2>In English</h2>
+    <p>Without signing in, your entries stay in your browser. If you sign in with Google, we receive your email address, name, profile picture URL and account ID, and store them with your entries in Supabase so your devices stay in sync. Vercel hosts the site. These providers may process data outside your country and keep access logs such as IP addresses.</p>
+    <p>There are no ads or trackers. We do not sell your data or use it to train AI. The operator can technically access stored entries, and does so only to fix a fault or at your request. You can export your data, or delete your account and everything in it, from Settings.</p>
+  </section>
+</main>
+</body>
+</html>

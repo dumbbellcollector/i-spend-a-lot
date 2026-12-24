@@ -20,6 +20,8 @@ interface Props {
   onToggleBalance: () => void;
   onTidy: () => void;
   onSignOut: () => void;
+  /** 지우지 못했으면 false */
+  onDeleteAccount: () => Promise<boolean>;
   /** 전체를 바꾸는 작업. 직전 상태는 자동 백업된다. */
   onReplace: (next: Ledger, reason: string, message: string) => void;
 }
@@ -33,9 +35,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance, onToggleBalance, onTidy, onSignOut, onReplace }: Props) {
+export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance, onToggleBalance, onTidy, onSignOut, onDeleteAccount, onReplace }: Props) {
   const { t } = useText();
-  const [open, setOpen] = useState<'export' | 'import' | 'backups' | 'wipe' | null>(null);
+  const [open, setOpen] = useState<'export' | 'import' | 'backups' | 'wipe' | 'leave' | null>(null);
   const close = () => setOpen(null);
   const statusText = { idle: '연결 중', syncing: '저장 중', saved: '모든 기기에 저장됨', error: '저장하지 못했어요. 이 기기에는 남아 있어요' }[cloud.status];
 
@@ -58,6 +60,7 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
               {cloud.status === 'error' && <Button className="flex-1" onClick={cloud.sync}>다시 시도</Button>}
               <Button className="flex-1" onClick={onSignOut}>로그아웃</Button>
             </div>
+            <button type="button" onClick={() => setOpen('leave')} className="min-h-11 text-[15px] text-neg">탈퇴…</button>
           </>
         ) : (
           <>
@@ -90,13 +93,14 @@ export function SettingsPage({ ledger, today, cloud, theme, onTheme, showBalance
       <Presence>{open === 'import' && <ImportSheet today={today} onClose={close} onImport={(l) => { close(); onReplace(l, '불러오기 전', '데이터를 불러왔어요'); }} />}</Presence>
       <Presence>{open === 'backups' && <BackupsSheet onClose={close} onRestore={(b) => { close(); onReplace(b.ledger, '되돌리기 전', '이전 상태로 되돌렸어요'); }} />}</Presence>
       <Presence>{open === 'wipe' && <WipeSheet onClose={close} onWipe={() => { close(); onReplace(emptyLedger(today), '전체 삭제 전', '모두 삭제했어요'); }} />}</Presence>
+      <Presence>{open === 'leave' && <LeaveSheet onClose={close} onLeave={onDeleteAccount} />}</Presence>
     </div>
   );
 }
 
 function About() {
   return (
-    <footer className="flex items-center gap-3 px-1 pt-2">
+    <footer className="flex items-start gap-3 px-1 pt-2">
       <img src="/icon.svg" alt="" className="size-12 shrink-0" />
       <div className="min-w-0 flex-1 text-[13px] text-sub">
         <p className="flex items-baseline justify-between gap-3">
@@ -108,6 +112,7 @@ function About() {
             <span key={w}>{w === 'for' ? w : <><b className="font-semibold text-ink">{w[0]}</b>{w.slice(1)}</>} </span>
           ))}
         </p>
+        <a href="/privacy.html" className="-mb-3 inline-flex min-h-11 items-center text-accent">개인정보 처리방침</a>
       </div>
     </footer>
   );
@@ -175,6 +180,25 @@ function WipeSheet({ onClose, onWipe }: { onClose: () => void; onWipe: () => voi
       <label className="block text-sm text-sub">계속하려면 “삭제”라고 입력하세요
         <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className={`${inputClass} mt-1`} />
       </label>
+    </Sheet>
+  );
+}
+
+function LeaveSheet({ onClose, onLeave }: { onClose: () => void; onLeave: () => Promise<boolean> }) {
+  const [text, setText] = useState('');
+  const [state, setState] = useState<'' | 'busy' | 'fail'>('');
+  const leave = async () => {
+    setState('busy');
+    if (await onLeave()) onClose();
+    else setState('fail');
+  };
+  return (
+    <Sheet title="탈퇴" onClose={onClose} footer={<Button tone="danger" className="flex-1" disabled={text.trim() !== '탈퇴' || state === 'busy'} onClick={leave}>{state === 'busy' ? '지우는 중' : '계정과 내역 모두 지우기'}</Button>}>
+      <p className="mb-3 text-[15px]">계정, 클라우드의 내역, 이 기기의 내역과 백업이 <b>모두 지워지고 되돌릴 수 없어요.</b> 남겨 두고 싶으면 먼저 ‘내보내기’로 복사해 두세요. 다른 기기에 남은 내역은 그 기기에서 로그아웃하면 지워져요.</p>
+      <label className="block text-sm text-sub">계속하려면 “탈퇴”라고 입력하세요
+        <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className={`${inputClass} mt-1`} />
+      </label>
+      {state === 'fail' && <p role="alert" className="mt-2 text-sm text-neg">탈퇴하지 못했어요. 지워진 내역은 없어요. 잠시 후 다시 시도해 주세요.</p>}
     </Sheet>
   );
 }
