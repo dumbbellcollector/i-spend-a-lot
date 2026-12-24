@@ -192,7 +192,7 @@ const WORD: Record<string, string> = { hyundai: '승인', woori: '승인', hana:
 const SEEN = {
   saved: '결제 알림을 잘 받았어요',
   skipped: '알림은 왔지만 결제가 아니라서 넣지 않았어요',
-  empty: '알림이 왔는데 글이 비어 있어요. 4번에서 값에 ‘단축어 입력’을 넣었는지 확인해 주세요',
+  empty: '연결됐어요. ▶로 시험하면 글이 비어 있는 게 정상이에요. 카드를 썼는데도 이렇게 나오면 4번의 ‘단축어 입력’을 확인해 주세요',
 };
 
 export function GuideSheet({ card, ledger, cloud, onKey, onClose }: { card: Card; ledger: Ledger; cloud: Cloud; onKey: (key: string) => void; onClose: () => void }) {
@@ -222,10 +222,10 @@ export function GuideSheet({ card, ledger, cloud, onKey, onClose }: { card: Card
   const word = WORD[card.id.replace(/-\d+$/, '')] ?? '승인';
   const steps: ReactNode[] = [
     <>아이폰 <b>단축어</b> 앱에서 <b>자동화</b>를 누르고, 새로 만들어 <b>알림</b>을 고르세요.</>,
-    <>앱은 <b>{card.name}</b> 앱, 실행은 <b>즉시 실행</b>으로 고르세요. 글 조건은 비워 두세요.</>,
+    <><b>{card.name}</b> 앱을 고르고 <b>활성화됨</b>을 켜세요. <b>필터 추가</b>는 비워 두세요.</>,
     <>동작에서 <b>URL 콘텐츠 가져오기</b>를 찾아 넣고, URL 자리에 위의 주소를 붙여 넣으세요.</>,
-    <>그 동작을 펼쳐서 방법은 <b>POST</b>, 본문은 <b>JSON</b>으로 바꾸세요. 텍스트 필드를 하나 추가해 키는 <b>text</b>, 값은 <b>단축어 입력</b>을 넣으세요.</>,
-    <>저장한 뒤 카드를 한 번 쓰면, 여기에 받은 시각이 나타나요.</>,
+    <>그 동작을 펼쳐서 메소드는 <b>POST</b>, 본문 요청은 <b>JSON</b>으로 바꾸세요. 헤더는 그대로 두세요. <b>새로운 필드 추가</b>에서 <b>텍스트</b>를 골라 키는 <b>text</b>, 텍스트는 <b>단축어 입력</b>을 넣으세요.</>,
+    <>오른쪽 아래 <b>▶</b>를 눌러 맨 위에 받은 시각이 나타나면 연결된 거예요. 이때는 글이 비어 있는 게 정상이에요.</>,
   ];
   return (
     <Sheet title="알림으로 자동 입력" onClose={onClose} footer={
@@ -244,7 +244,7 @@ export function GuideSheet({ card, ledger, cloud, onKey, onClose }: { card: Card
             <li key={i} className="flex gap-3 text-[15px]"><span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-fill text-[13px] font-semibold">{i + 1}</span><span className="min-w-0 flex-1">{s}</span></li>
           ))}
         </ol>
-        <p className="text-sm text-sub">받는 것을 확인한 뒤 글 조건에 ‘{word}’ 포함을 넣으면, 다른 알림은 아예 보내지 않아요.</p>
+        <p className="text-sm text-sub">받는 것을 확인한 뒤 필터에 ‘{word}’ 포함을 넣으면, 다른 알림은 아예 보내지 않아요.</p>
         <p className="text-sm text-sub">카드마다 주소가 달라요. 이름과 카드번호는 지운 뒤 저장하고, 결제가 아닌 알림은 저장하지 않아요. 아이폰이 알림을 건너뛸 때가 있으니 빠진 결제는 + 버튼으로 넣어 주세요.</p>
         <button type="button" onClick={() => { if (window.confirm('주소를 새로 만들면 지금까지 만든 단축어는 멈춰요. 모든 카드의 주소를 다시 넣어야 해요. 새로 만들까요?')) { onKey(C.newKey()); setCopied(''); } }} className="min-h-11 text-[15px] text-neg">주소 새로 만들기…</button>
       </div>
