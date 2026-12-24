@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS public.user_sync (
 );
 
 ALTER TABLE public.user_sync ENABLE ROW LEVEL SECURITY;
+-- 로그인하지 않은 사람은 표에 손댈 수 없다. 로그인한 사람도 아래 정책에 따라 자기 줄만 다룬다.
+REVOKE ALL ON public.user_sync FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_sync TO authenticated;
 
 DROP POLICY IF EXISTS "Allow select for owner" ON public.user_sync;
 DROP POLICY IF EXISTS "Allow insert/update for owner" ON public.user_sync;
